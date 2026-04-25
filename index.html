@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KU Campus Navigator</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div id="splash-screen">
+        <div class="splash-content">
+            <h1>🎓 KU Navigator</h1>
+            <p>Welcome to the official Kakatiya University Campus Guide.</p>
+            <ul>
+                <li>📍 Find departments & hostels instantly.</li>
+                <li>🚶‍♂️ Get real-time walking routes.</li>
+                <li>🗺️ Switch between Satellite & Street views.</li>
+            </ul>
+            <button id="start-btn">Start Navigating</button>
+        </div>
+    </div>
+
+    <div id="search-container">
+        <span style="font-size: 18px; margin-right: 10px;">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search KU departments, hostels...">
+    </div>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+    <script src="script.js"></script>
+</body>
+
+</html>
