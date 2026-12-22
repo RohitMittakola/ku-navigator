@@ -1,3 +1,7 @@
+import { secondGate, buddha, informatics } from './heritage.js';
+import { auditorium } from './interiors.js';
+import { canal } from './landscape.js';
+import { college, engineeringHostel, gym } from './colleges.js';
 import { residence } from './residences.js';
 import { dining, shelter } from './dining.js';
 import { monument, highMast, adminLawn, garden as beds, outcrop } from './grounds.js';
@@ -93,6 +97,10 @@ export function landmark(p, tools) {
       if (w > 34) shrub(s * (side - 1), front + length / 2, 1.6, length - 2);
     }
   }
+  if (id === 'canal') return canal(tools);
+  if (id === 'women' || id === 'engineering') return college(p, tools);
+  if (id === 'engboys' || id === 'enggirls') return engineeringHostel(p, tools);
+  if (id === 'gym') return gym(tools);
   if (id === 'ground') {
     // Two semicircles centred 78 m apart match the long axis of the OSM oval.
     for (let i = 0; i <= 7; i++) {
@@ -112,13 +120,6 @@ export function landmark(p, tools) {
       paving(0, s * 9, 4, 0.22, '#fff5d8');
       for (let k = -1; k <= 1; k++) box(k * 0.16, 0.48, s * 10, 0.08, 0.96, 0.08, cream);
       for (let i = 0; i < 6; i++) box(-53 + i * 0.9, 1.8 - i * 0.3, s * 12, 1, 3.6 - i * 0.6, 23, '#e6cfab');
-      for (const j of [-1, 1]) {
-        const x = s * 43,
-          z = j * 53;
-        cyl(x, 12, z, 0.49, 24, 0.49, '#757875');
-        box(x, 24, z, 4.7, 2.6, 0.44, dark);
-        for (let k = 0; k < 4; k++) box(x - 1.65 + k * 1.1, 24, z - j * 0.25, 0.94, 1.9, 0.24, cream);
-      }
     }
     box(-59, 3, 0, 10, 6, 50, cream);
     for (let i = -24; i <= 24; i += 4) {
@@ -134,9 +135,11 @@ export function landmark(p, tools) {
     }
     return;
   }
-  if (id === 'gate1' || id === 'gate2') {
-    const stone = id === 'gate1' ? '#4a4c5b' : '#a09886',
-      edge = id === 'gate1' ? '#75737e' : '#c4b8a5';
+  if (id === 'gate2') return secondGate(tools);
+  if (id === 'buddha') return buddha(tools);
+  if (id === 'gate1') {
+    const stone = '#4a4c5b',
+      edge = '#75737e';
     paving(0, 0, 15, 26, '#938f83');
     for (const s of [-1, 1]) {
       for (const x of [s * 6.1, s * 8.55]) {
@@ -184,7 +187,7 @@ export function landmark(p, tools) {
     return;
   }
   if (id === 'auditorium') {
-    box(0, 7, -2, w - 5, 14, d - 4, wall);
+    auditorium(tools);
     for (const s of [-1, 1]) {
       box(s * 19.6, 6.8, 0, 6.7, 13.6, d - 1, wall);
       box(s * 16, 8.9, front - 4, 3, 17.8, 8, wall);
@@ -198,11 +201,11 @@ export function landmark(p, tools) {
       box(s * 8, 2.1, -front + 0.48, 4.1, 4.2, 1.95, dark);
       box(s * 8, 4.4, -front - 0.36, 5, 0.28, 2, cream);
     }
-    box(0, 9, front - 6, 30, 18, 8, wall);
+
     slab(14.05, w - 5, d - 12, '#ddcda8', 0.55, -6);
     for (let j = -17; j <= 17; j += 2) box(j, 14.43, -6, 0.27, 0.3, d - 13, cream);
-    box(0, 8.9, front - 1.4, 29, 15, 0.5, '#2e5284');
-    box(0, 5.25, front - 0.7, 13.5, 10.5, 1, '#35343a');
+    box(0, 10.3, front - 1.4, 29, 12.2, 0.5, '#2e5284');
+    box(0, 7.5, front - 0.7, 13.5, 6.0, 1, '#35343a');
     for (const s of [-1, 1]) {
       for (let j = 0; j < 5; j++) {
         const x = s * (7.9 + j * 1.7);
@@ -216,15 +219,13 @@ export function landmark(p, tools) {
     }
     for (let j = -3; j <= 3; j++) box(j * 1.96, 15.6, front + 0.21, 0.68, 6.5, 0.98, blue);
     for (const s of [-1, 1]) {
-      box(s * 1.62, 2.7, front + 0.11, 3.16, 4.8, 0.24, '#534745');
-      box(s * 0.21, 2.43, front + 0.28, 0.08, 0.76, 0.1, '#dcb677');
       for (const j of [0, 1, 2]) box(s * (18 + j * 1.28), 9, front - 0.4, 0.46, 1.1, 0.4, '#775b34');
     }
     box(0, 10.55, front + 2.2, 14, 0.74, 7, cream);
     box(0, 11.99, front + 5.36, 14, 2.61, 0.77, blue);
     sign('A U D I T O R I U M', 12.29, front + 5.77, 13.55, 1.59, blue);
     sign('KAKATIYA UNIVERSITY', 11.22, front + 5.78, 10, 0.78, blue);
-    steps(front + 4.7, 12);
+
     paving(0, front + 8, w + 2, 6, '#e1ca9f');
     for (let i = 0; i < 5; i++) box(0, 0.055, front + 6.85 + i * 0.9, w, 0.08, 0.08, '#b89a79');
     paving(0, front + 24, w + 6, 26, '#94b358');
@@ -256,8 +257,8 @@ export function landmark(p, tools) {
           for (let k = -4; k <= 4; k++) box(x + k * 0.28, y, front + 0.32, 0.043, 2.53, 0.044, '#262628');
           for (let k = -2; k <= 2; k++) box(x, y + k * 0.46, front + 0.33, 2.58, 0.045, 0.06, '#262628');
         }
-        if (['commerce', 'engineering', 'mca', 'sdlce'].includes(id))
-          box(x - (s * spacing) / 2, y, front + 0.1, id === 'engineering' ? 1.2 : 0.49, level, 0.8, trim);
+        if (['commerce', 'mca', 'sdlce'].includes(id))
+          box(x - (s * spacing) / 2, y, front + 0.1, 0.49, level, 0.8, trim);
       }
       for (let j = 2.3; j < d - 1; j += 4.4) {
         box(s * side, y, front - j, 0.2, 2.5, 2.7, glass);
@@ -312,7 +313,8 @@ export function landmark(p, tools) {
     for (const s of [-1, 1])
       for (let j = 0; j < 3; j++) {
         const z = front + 10 + 10 * j;
-        shrub(s * 16, z, 11, 1.2);
+        if (s > 0 && j === 1) continue;
+        if (!(j === 2 && s > 0)) shrub(s * 16, z, 11, 1.2);
         cyl(s * 15, 0.29, z + 4, 5.6, 0.5, 5.6, '#d7ae87');
         cyl(s * 15, 0.68, z + 4, 4.96, 0.66, 4.96, '#6f9538');
         palm(s * 15, z + 4, 0.81);
@@ -334,11 +336,24 @@ export function landmark(p, tools) {
     }
   }
   if (id === 'mca') {
+    paving(0, front + 7, w * 0.94, 15, '#cfa983');
     for (const s of [-1, 1]) {
-      for (let j = 0; j < 8; j++) box(s * (0.5 + 0.64 * j), 5.77, front + 6.35, 0.13, 1.16, 0.13, trim);
-      box(s * 2.75, 6.35, front + 6.35, 5.54, 0.15, 0.16, trim);
-      box(s * 4, 1.35, front + 7.4, 0.18, 1.06, 3.4, cream, 0, 0, 0.21);
+      tools.tree(s * 19, front + 9, 1.37);
+      shrub(s * 12, front + 4, 8, 0.8);
+      for (let j = 0; j < 5; j++)
+        put(
+          'leaves',
+          s * (6.2 + j * 1.36),
+          0.91,
+          front + 7,
+          2.35,
+          2.3,
+          1,
+          j % 2 ? '#407036' : '#5c8731',
+          j * 0.74,
+        );
     }
+    return informatics(tools, front);
   }
   if (id === 'admin') {
     box(0, 9.2, front + 1.4, 12, 8.72, 3, '#247598');
@@ -360,11 +375,6 @@ export function landmark(p, tools) {
     }
     if (w > 40) car(-side * 0.58, front + 7, 0.13);
   }
-  if (id === 'engineering') {
-    for (const s of [-1, 1]) box(s * 8.5, 6.7, front + 0.64, 1, 13.4, 1.45, trim);
-    box(0, 12.59, front + 0.64, 18, 1.63, 1.45, trim);
-    box(0, 12.59, front + 1.41, 17.2, 0.46, 0.21, cream, 0, -0.061);
-  }
   if (id === 'guest') {
     cyl(0, 0.46, front + 12, 7, 0.92, 7, '#a74737');
     cyl(0, 1, front + 12, 6, 0.95, 6, '#6d963f');
@@ -377,30 +387,28 @@ export function landmark(p, tools) {
       box(s * 2.4, 11.5, front + 0.2, 2.65, 2.7, 0.36, glass);
     }
   }
-  const tall = ['engineering', 'mca', 'commerce', 'botany', 'pharmacy', 'guest', 'exam'].includes(id);
-  const porch = id === 'mca' ? 6.25 : 4.4;
+  const tall = ['commerce', 'botany', 'pharmacy', 'guest', 'exam'].includes(id);
+  const porch = 4.4;
   for (const s of [-1, 1]) {
-    const color = ['botany', 'guest', 'mca'].includes(id) ? trim : cream;
+    const color = ['botany', 'guest'].includes(id) ? trim : cream;
     column(s * 5, front + porch - 0.57, tall ? h : 5, 1.03, color);
     if (tall) box(s * 5, h / 2, front + 0.7, 0.7, h, 1.4, color);
   }
   if (tall) {
     slab(h, 12.5, porch + 1, trim, 0.68, front + porch * 0.5);
-    if (id !== 'mca') box(0, h - 2.73, front + 0.28, 6.6, 3, 0.49, glass);
-    else for (const s of [-1, 1]) box(2 * s, 8.2, front + 0.28, 2.3, 3.1, 0.53, glass);
+    box(0, h - 2.73, front + 0.28, 6.6, 3, 0.49, glass);
   }
   steps(front + porch, 10, 4);
   slab(4.86, 13, porch + 1.3, cream, 0.74, front + porch * 0.5);
   const title =
     {
-      mca: 'INFORMATICS',
       botany: 'DEPT. OF BOTANY',
       pharmacy: 'PHARMACEUTICAL SCIENCES',
       guest: 'KU GUEST HOUSE',
       sdlce: 'SDLCE',
       commerce: 'COMMERCE & BUSINESS MANAGEMENT',
     }[id] || name.toUpperCase();
-  const upper = id === 'mca' || id === 'guest';
+  const upper = id === 'guest';
   sign(
     title,
     upper ? h : 5,

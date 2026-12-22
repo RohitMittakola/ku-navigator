@@ -1,3 +1,4 @@
+import { viewpoints } from './interiors.js';
 import { skyLight } from './surfaces.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -95,7 +96,7 @@ function showDialog(title, body) {
 $('#brand').onclick = $('#info').onclick = () =>
   showDialog(
     'KU Navigator',
-    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. In Walk, choose Direction beside a search result to keep walking from your current spot. The arrow points straight at the destination. Tap it to turn. It does not plan a route around walls. Reset returns to that starting point.</p><em>Design preview only. Building heights, gardens and some positions are estimates. This map is not intended for wayfinding.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). References include KU Navigator photos and Google Maps satellite and place views. Estimated details are described on the place cards.</p>',
+    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. In Walk, choose Direction beside a search result to keep walking from your current spot. The arrow points straight at the destination. Tap it to turn. It does not plan a route around walls. Enter takes you inside the auditorium, Phule Hostel, Babu Jagjeevan Ram Hostel or Common Mess. Use the same button to cycle through interior viewpoints. Reset returns you to the entrance.</p><em>Design preview only. Building heights, gardens and some positions are estimates. This map is not intended for wayfinding.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). References include KU Navigator photos and Google Maps satellite and place views. Estimated details are described on the place cards.</p>',
   );
 $('#close').onclick = () => $('dialog').close();
 $('#details').onclick = $('#photo').onclick = () => {
@@ -125,6 +126,8 @@ function card() {
   const p = selected;
   $('#card').hidden = !p;
   if (!p) return;
+  $('#visit').textContent = 'Enter';
+  $('#inside').hidden = $('#visit').hidden = !viewpoints[p.id];
   const type = decorate($('#card'), p);
   $('#category').innerHTML = '<i>' + icon(type, 16) + '</i>' + p.category;
   $('#counter').textContent = p.index + 1 + ' / ' + (p.outline ? campus.outlines.length : places.length);
@@ -291,7 +294,7 @@ function limitPan() {
   const target = controls.target;
   vec.copy(target);
   target.x = T.MathUtils.clamp(target.x, -980, 1060);
-  target.z = T.MathUtils.clamp(target.z, -945, 575);
+  target.z = T.MathUtils.clamp(target.z, -1130, 575);
   camera.position.add(vec.subVectors(target, vec));
 }
 function resize() {
@@ -504,8 +507,8 @@ function overview() {
     {
       x: 40,
       y: 0,
-      z: -158,
-      d: Math.min(9000, Math.max(2440, 3280 / camera.aspect)),
+      z: -235,
+      d: Math.min(9000, Math.max(2670, 3450 / camera.aspect)),
       tilt: flat ? 0.0001 : 0.45,
       a: 0,
     },
@@ -590,7 +593,22 @@ $('#in').onclick = () => move({ d: Math.max(controls.minDistance, state().d * 0.
 $('#out').onclick = () => move({ d: Math.min(controls.maxDistance, state().d * 1.42) });
 $('#elevation').oninput = (e) => move({ tilt: (90 - Number(e.target.value)) * rad }, true);
 $('#front').onclick = () => move({ a: selected.a, tilt: 1.36 });
-$('#restart').onclick = () => travel.start(view, selected);
+function visit() {
+  const stops = viewpoints[selected?.id];
+  if (!stops) return;
+  const index = Math.max(
+    0,
+    stops.findIndex(([label]) => label === $('#visit').textContent),
+  );
+  setView('walk');
+  travel.start('walk', selected, null, stops[index].slice(1));
+  $('#visit').textContent = stops[(index + 1) % stops.length][0];
+}
+$('#inside').onclick = $('#visit').onclick = visit;
+$('#restart').onclick = () => {
+  $('#visit').textContent = 'Enter';
+  travel.start(view, selected);
+};
 $('#solo').onclick = () => {
   isolate(!solo);
   $('#labels').hidden = solo;
@@ -686,4 +704,5 @@ const [modeId, placeId] = location.hash.slice(1).split('/');
 selected = places.find((p) => p.id === placeId) ?? selected;
 setView(modeId === 'walk' ? 'walk' : 'orbit');
 focusPlace(selected, true);
+if (modeId === 'inside') visit();
 $('#loading').remove();

@@ -15,7 +15,7 @@ export function monument({ box, sign, put, cyl, disc }) {
   sign('RANI RUDRAMADEVI', 1.34, 1.329, 3.17, 0.63, '#302627', highlight);
   for (const y of [0.6, 2.03]) box(0, y, 0, 4.4, 0.06, 2.66, '#967340');
   function oval(x, y, z, w, h, d, a = 0, color = gold) {
-    put('smooth', x, y + 2.4, z, w, h, d, color, 0, a);
+    put('smooth', -x, y + 2.4, z, w, h, d, color, 0, -a);
   }
   function link(x, y, u, v, z, r, color = gold) {
     oval(
@@ -60,22 +60,41 @@ export function monument({ box, sign, put, cyl, disc }) {
   // Armoured rider, reins, crown, raised sword and buckler.
   oval(-0.13, 2.89, 0, 0.75, 1.17, 0.73, 0.1);
   oval(-0.15, 3.62, 0, 0.51, 0.61, 0.51);
-  cyl(-0.16, 6.3, 0, 0.58, 0.21, 0.57, highlight);
-  put('cone', -0.17, 6.56, 0, 0.53, 0.43, 0.53, gold);
+  cyl(0.16, 6.3, 0, 0.58, 0.21, 0.57, highlight);
+  put('cone', 0.17, 6.56, 0, 0.53, 0.43, 0.53, gold);
   oval(-0.96, 2.91, -0.21, 1.51, 0.69, 0.35, 0.32, bronze);
   for (const s of [-1, 1]) {
     link(-0.14, 2.51, 0.39, 2.01, s * 0.52, 0.31);
     link(0.39, 2.01, 0.24, 1.46, s * 0.57, 0.24);
     oval(0.35, 1.44, s * 0.58, 0.44, 0.19, 0.27, 0, bronze);
   }
-  link(-0.2, 3.23, -0.8, 3.52, 0.37, 0.25);
-  link(-0.8, 3.52, -0.64, 4.25, 0.37, 0.2);
-  link(-0.64, 4.15, -1.05, 5.37, 0.37, 0.105, highlight);
-  link(-0.94, 4.29, -0.48, 4.44, 0.37, 0.08, bronze);
-  link(0.07, 3.26, 0.58, 2.72, -0.32, 0.22);
-  oval(-0.22, 2.72, 0.54, 0.89, 0.91, 0.14, 0, bronze);
-  oval(-0.22, 2.72, 0.62, 0.69, 0.69, 0.11, 0, gold);
-  oval(-0.22, 2.72, 0.72, 0.22, 0.22, 0.15, 0, highlight);
+  link(-0.03, 3.19, 0.78, 3.48, -0.22, 0.234);
+  link(0.77, 3.48, 1.18, 4.07, -0.22, 0.18);
+  oval(1.17, 4.12, -0.22, 0.22, 0.26, 0.27);
+  link(1.32, 4.18, 0.96, 4.28, -0.22, 0.08, bronze);
+  for (let i = 0; i < 17; i++) {
+    const a = i / 17;
+    oval(
+      1.15 - 0.19 * a - 0.37 * a * a,
+      4.21 + a * 1.43,
+      -0.22,
+      0.133 - 0.085 * a,
+      0.177,
+      0.076,
+      -0.17 - a * 0.46,
+      highlight,
+    );
+  }
+  link(-0.39, 3.17, -0.65, 2.83, 0.33, 0.23);
+  link(-0.65, 2.83, 0.18, 2.63, 0.35, 0.16);
+  for (let i = 0; i < 4; i++)
+    oval(-0.16, 3.98 + i * 0.089, 0, 0.54 - 0.084 * i, 0.094, 0.48 - i * 0.056, 0, highlight);
+  for (let i = 0; i < 16; i++)
+    for (const s of [-1, 1]) {
+      const a = (i * PI) / 15;
+      oval(1.2 + 0.48 * cos(a), 2.52 + 0.18 * cos(a), s * 0.41 * sin(a), 0.083, 0.095, 0.089, 0, highlight);
+      oval(-0.32 + 0.65 * cos(a), 2.03 - 0.18 * sin(a), s * 0.592, 0.11, 0.12, 0.1, 0, highlight);
+    }
 }
 export function highMast({ box, cyl, put, disc }) {
   disc(0, 0, 4, 4, '#bfa889');

@@ -1,3 +1,4 @@
+import { babu } from './babu.js';
 import { local, bike } from './parts.js';
 const cream = '#f9efc9',
   slate = '#384954',
@@ -5,13 +6,13 @@ const cream = '#f9efc9',
   ochre = '#d39e63';
 export function northernResidence(p, t) {
   const { box, sign, cyl, c, palm, tree } = t;
-  const babu = p.id === 'babu',
-    pharm = p.id === 'vidya';
-  const base = babu ? '#636e72' : '#a59177',
-    wall = babu ? '#ffe2a7' : pharm ? '#fae9b8' : '#ebdab3';
-  const level = babu ? 1.34 : 0.54,
+  if (p.id === 'babu') return babu(t);
+  const pharm = p.id === 'vidya';
+  const base = '#a59177',
+    wall = pharm ? '#fae9b8' : '#ebdab3';
+  const level = 0.54,
     top = level + 7.2;
-  const band = babu ? '#578890' : '#d09965';
+  const band = '#d09965';
   function wing(origin, w, d, open) {
     origin.box(0, level / 2, 0, w + 0.29, level, d + 0.13, base);
     origin.box(0, level + 3.6, 0, w, 7.2, d, wall);
@@ -62,10 +63,7 @@ export function northernResidence(p, t) {
       if (balcony) face.box(0, top, 1.15, width, 0.33, 2.46, band);
     }
   }
-  if (babu) {
-    wing(t, 72, 8, true);
-    for (const s of [-1, 1]) wing(local(t, s * 30, -14, Math.PI / 2), 20, 8, true);
-  } else {
+  {
     wing(t, pharm ? 33 : 15, 10, false);
     for (const s of [-1, 1]) {
       const offset = pharm ? 21 : 16;
@@ -91,7 +89,7 @@ export function northernResidence(p, t) {
   for (let i = -7; i <= 7; i++)
     for (const s of [-1, 1]) box(i * 0.83, level + 4.31, z, 0.94, 0.065, 0.07, slate, 0, s * 0.53);
   sign(
-    pharm ? 'VIDYARANYA HOSTEL' : babu ? 'BABU JAGJEEVAN RAM HOSTEL' : 'AMBEDKAR BOYS HOSTEL',
+    pharm ? 'VIDYARANYA HOSTEL' : 'AMBEDKAR BOYS HOSTEL',
     level + 3.46,
     z + 0.53,
     13.41,
@@ -124,7 +122,7 @@ export function northernResidence(p, t) {
       cyl(0, y, z + 4, d, 0.29, d, color);
     cyl(0, 3.16, z + 4, 0.09, 4.82, 0.09, slate);
   } else {
-    const steps = babu ? 8 : 4;
+    const steps = 4;
     for (let j = 0; j < steps; j++) {
       const h = level * (1 - j / steps);
       box(0, h / 2, z + 0.55 + j * 0.38, 6.2, h, 0.41, '#cfb598');

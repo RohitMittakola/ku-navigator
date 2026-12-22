@@ -1,3 +1,4 @@
+import { phuleCourt } from './phule.js';
 import { northernResidence } from './north.js';
 // The courtyard residences are assembled from wall runs. Local +Z always faces out.
 const { sin, cos, PI } = Math,
@@ -75,7 +76,18 @@ function courts(p, t) {
     for (let i = 0; i < 4; i++) {
       const b = (i * PI) / 2,
         wall = local(wing, 10.7 * sin(b), 10.7 * cos(b), b);
-      wall.box(0, 5.18, 0, 29.6, 10.36, 8.2, plaster);
+      // The four corners meeting above the main entry form a passage at ground level.
+      const cut = boys
+        ? (j === 0 && i === 0) || (j === 3 && i === 3)
+          ? -1
+          : (j === 0 && i === 3) || (j === 3 && i === 2)
+            ? 1
+            : 0
+        : 0;
+      if (cut) {
+        wall.box(0, 6.91, 0, 29.6, 6.9, 8.2, plaster);
+        wall.box(-cut * 2.3, 1.73, 0, 25, 3.46, 8.2, plaster);
+      } else wall.box(0, 5.18, 0, 29.6, 10.36, 8.2, plaster);
       wall.box(0, 0.29, 0, 29.84, 0.58, 8.36, '#a08a78');
       wall.box(0, 10.36, 0, 29.7, 0.27, 8.35, '#baad9c');
       for (const side of [-1, 1]) {
@@ -83,7 +95,24 @@ function courts(p, t) {
         wall.box(0, 11.09, side * 4, 29.68, 0.12, 0.34, trim);
       }
       const frontFace = (j === 0 && i === 0) || (j === 3 && i === 2);
-      hostelFace(local(wall, 0, 4.1, 0), boys && frontFace);
+      if (!boys || i !== 3) {
+        const face = local(wall, 0, 4.1, 0);
+        hostelFace(
+          cut
+            ? local(
+                {
+                  put: (shape, x, y, ...rest) => {
+                    if (cut * x < 9.6 || y > 4) face.put(shape, x, y, ...rest);
+                  },
+                },
+                0,
+                0,
+                0,
+              )
+            : face,
+          boys && frontFace,
+        );
+      }
       for (let f = 0; f < 3; f++)
         for (let n = -1; n <= 1; n++) {
           const back = local(wall, 0, -4.1, PI);
@@ -101,6 +130,16 @@ function courts(p, t) {
       tower.box(0, 6, -2.1, 6.1, 12, 6.4, plaster);
       tower.box(0, 12.15, -2, 6.9, 0.28, 7.7, trim);
       for (let f = 0; f < 3; f++) windowBay(tower, 0, 2.12 + 3.46 * f, 1.1, 1.7, 1.5);
+      if (boys)
+        for (let f = 0; f < 3; f++)
+          for (let col = -3; col <= 3; col++)
+            for (let row = 0; row < 4; row++) {
+              const x = col * 0.56,
+                y = 1.26 + f * 3.46 + row * 0.5;
+              tower.box(x, y, 1.54, 0.49, 0.44, 0.12, '#795f49');
+              tower.box(x, y, 1.62, 0.56, 0.063, 0.06, plaster, 0, 0.7);
+              tower.box(x, y, 1.62, 0.56, 0.063, 0.06, plaster, 0, -0.7);
+            }
       for (let r = 0; r < 10; r++) tower.box(3.09 * side, 1.18 + r * 0.96, -2, 0.14, 0.61, 2.45, '#b68672');
       for (const s of [-1, 1]) {
         tower.box(s * 3, 6, 1.3, 0.27, 12.4, 0.54, plaster);
@@ -108,16 +147,27 @@ function courts(p, t) {
       }
     }
     const link = local(main, 16 * sin(a), 16 * cos(a), a);
-    link.box(0, 5.49, 0, 15, 10.98, 7.6, plaster);
+    const entry = boys && j === 0;
+    if (entry) {
+      for (const [width, z, depth] of [
+        [15, 0, 7.6],
+        [9.7, 6.73, 6.53],
+      ]) {
+        link.box(0, 7.25, z, width, 7.49, depth, plaster);
+        for (const s of [-1, 1])
+          link.box(s * (width / 4 + 1.07), 1.76, z, width / 2 - 2.14, 3.52, depth, plaster);
+      }
+    } else link.box(0, 5.49, 0, 15, 10.98, 7.6, plaster);
     link.box(0, 11.12, 0, 15.3, 0.31, 7.9, '#bfa88e');
-    link.box(0, 5.55, 6.73, 9.7, 11.1, 6.53, plaster);
+    if (!entry) link.box(0, 5.55, 6.73, 9.7, 11.1, 6.53, plaster);
     link.box(0, 11.18, 6.73, 9.74, 0.16, 6.64, trim);
-    link.box(0, 1.91, 10.06, 4.22, 3.4, 0.3, '#342d2e');
-    for (let i = -2; i <= 2; i++) link.box(i * 0.98, 2.13, 10.24, 0.085, 3.21, 0.13, '#856851');
-    link.box(0, 3.05, 10.27, 4.18, 0.084, 0.12, trim);
+    if (!entry) link.box(0, 1.91, 10.06, 4.22, 3.4, 0.3, '#342d2e');
+    if (!entry) for (let i = -2; i <= 2; i++) link.box(i * 0.98, 2.13, 10.24, 0.085, 3.21, 0.13, '#856851');
+    if (!entry) link.box(0, 3.05, 10.27, 4.18, 0.084, 0.12, trim);
     for (let f = 1; f < 3; f++) windowBay(link, 0, 2.08 + 3.46 * f, 10.03, 3.32);
-    for (let f = 0; f < 3; f++) link.box(0, 2 + 3.46 * f, -3.9, 11.8, 1.95, 0.24, '#5a5047');
+    if (!boys) for (let f = 0; f < 3; f++) link.box(0, 2 + 3.46 * f, -3.9, 11.8, 1.95, 0.24, '#5a5047');
   }
+  if (boys) phuleCourt(t);
   // Tall projecting portico and a ramp with thin metal rails, as in the entrance photograph.
   c.fillStyle = '#80a251';
   c.fillRect(-13 * k, 32 * k, 26 * k, 11 * k);

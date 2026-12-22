@@ -1,3 +1,4 @@
+import { floorHeight } from './interiors.js';
 import * as T from 'three';
 import { places } from './places.js';
 const $ = (s) => document.querySelector(s);
@@ -55,13 +56,14 @@ export function makeCollision() {
   function clear(x, z) {
     return (
       Math.abs(x - 40) <= 1020 &&
-      Math.abs(z + 185) <= 760 &&
+      z >= -1130 &&
+      z <= 575 &&
       !grid.get(key(cell(x), cell(z)))?.some((test) => test(x, z))
     );
   }
   function landing(x, z) {
     x = clamp(x, -980, 1060);
-    z = clamp(z, -945, 575);
+    z = clamp(z, -1130, 575);
     if (clear(x, z)) return [x, z];
     for (let r = 1; r < 120; r++)
       for (let a = 0; a < 2 * PI; a += 1 / r) {
@@ -112,13 +114,14 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       { x: (2 * event.clientX) / innerWidth - 1, y: 1 - (2 * event.clientY) / innerHeight },
       camera,
     );
+    floor.constant = eye - pos.y;
     const dest = pointer.ray.intersectPlane(floor, new T.Vector3());
     if (!dest || dest.distanceTo(pos) > 100) {
       cancelGoal('Choose nearby ground to walk there');
       draw();
       return;
     }
-    goal.position.set(dest.x, 0.06, dest.z);
+    goal.position.set(dest.x, 0.06 + floorHeight(dest.x, dest.z, campus.terrain), dest.z);
     goal.visible = true;
     $('#halt').hidden = false;
     message('Walking · Tap another spot to redirect');
@@ -194,7 +197,16 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       mini.fillStyle = p === place ? '#176755' : '#fff9df';
       mini.strokeStyle = '#617362';
       mini.lineWidth = 0.8;
-      if (['phule', 'newgirls'].includes(p.id)) {
+      if (p.id === 'women' || p.id === 'engineering') {
+        for (const s of [-1, 1]) mini.fillRect((s * p.w) / 2 - (s > 0 ? 10.5 : 0), -p.d / 2, 10.5, p.d);
+        mini.fillRect(-p.w / 2, p.d / 2 - 10.5, p.w, 10.5);
+      } else if (p.id === 'babu') {
+        mini.fillRect(-36, -6.5, 72, 13);
+        for (const s of [-1, 1]) mini.fillRect(s * 30 - 5, -24, 10, 18);
+      } else if (p.id === 'engboys' || p.id === 'enggirls') {
+        for (const s of [-1, 1]) mini.fillRect(s * 23 - 6, -p.d / 2, 12, p.d);
+        if (p.id === 'engboys') mini.fillRect(-17, -18, 34, 11);
+      } else if (['phule', 'newgirls'].includes(p.id)) {
         mini.scale(p.w / 83, p.w / 83);
         for (let i = 0; i < 4; i++) {
           mini.save();
@@ -210,6 +222,10 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
           mini.rotate(PI / 2);
         }
         mini.fillRect(-5.5, 25, 11, 9);
+      } else if (p.id === 'canal') {
+        mini.fillStyle = '#999588';
+        mini.fillRect(-4.5, -20, 9, 40);
+        mini.strokeRect(-4.5, -20, 9, 40);
       } else if (p.id === 'rocks' || p.id === 'garden') {
         mini.strokeStyle = '#596d44';
         mini.strokeRect(-p.w / 2, -p.d / 2, p.w, p.d);
@@ -218,7 +234,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
         mini.strokeRect(-p.w / 2, -p.d / 2, p.w, p.d);
         if (p.id === 'pothana') mini.fillRect(-24, -33, 12, 27);
       }
-      if (!['ground', 'garden', 'rocks', 'mast', 'statue'].includes(p.id)) {
+      if (!['ground', 'garden', 'canal', 'rocks', 'mast', 'statue'].includes(p.id)) {
         mini.fillStyle = '#d77b22';
         mini.fillRect(-2.4, p.d / 2 - 1.1, 4.8, 2.2);
       }
@@ -284,6 +300,8 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   }
   function draw() {
     if (!mode) return;
+    const groundY = floorHeight(pos.x, pos.z, campus.terrain);
+    pos.y = mode === 'walk' ? eye + groundY : Math.max(eye + groundY, pos.y);
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
     paint(camera, yaw);
     locator();
@@ -312,7 +330,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     $('#speed').classList.toggle('active', fast);
     $('#speed').setAttribute('aria-pressed', String(fast));
   }
-  function start(next, place, from) {
+  function start(next, place, from, inside = null) {
     stop();
     switchSpeed(false);
     pointTo(null);
@@ -320,7 +338,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     if (place) {
       yaw = place.a;
       const lateral =
-        { admin: 11, guest: -6, canteen: 3, statue: 2, stop: 2, mess: -4, vidya: -3, ambedkar: 1 }[
+        { admin: 11, guest: -6, canteen: 3, statue: 2, stop: 2, mess: -5.6, vidya: -3, ambedkar: 1 }[
           place.id
         ] ?? 0;
       const ground = place.id === 'ground';
@@ -328,6 +346,10 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
         ? 0
         : place.d / 2 +
           ({
+            buddha: 3.7,
+            canal: 12,
+            engineering: 18,
+            women: 33,
             library: 32,
             auditorium: 37,
             vidya: 26,
@@ -354,11 +376,15 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
         eye,
         place.z + cos(yaw) * distance - sin(yaw) * lateral,
       );
-      yaw += Math.atan2(lateral, distance);
+      if (place.id !== 'mess') yaw += Math.atan2(lateral, distance);
       if (ground) yaw += PI / 2;
       pitch = ground
         ? 0.065
         : ({
+            buddha: 0.085,
+            canal: 0.005,
+            women: 0.16,
+            engineering: 0.12,
             phule: 0.175,
             newgirls: 0.23,
             rocks: 0.24,
@@ -369,6 +395,16 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
             mess: 0.09,
             admin: 0.075,
           }[place.id] ?? 0.135);
+      if (inside) {
+        const [u, v, turn, look] = inside;
+        pos.set(
+          place.x + u * cos(place.a) + v * sin(place.a),
+          eye,
+          place.z + v * cos(place.a) - u * sin(place.a),
+        );
+        yaw = place.a + turn;
+        pitch = look;
+      }
       if (flying) {
         pos.y = ground ? 50 : place.h + 32;
         pos.x += sin(yaw) * 24;
@@ -437,7 +473,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     }
     if (flying) {
       pos.x = clamp(pos.x + dx, -980, 1060);
-      pos.z = clamp(pos.z + dz, -945, 575);
+      pos.z = clamp(pos.z + dz, -1130, 575);
       pos.y = clamp(pos.y + lift * step, eye, 580);
     } else {
       // Subdivide long frames and slide along walls rather than tunnelling through.

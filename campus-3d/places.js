@@ -12,7 +12,7 @@ const rows = [
     33,
     12,
     'library',
-    'The rose bands, patterned screens and ramp follow the library entrance photograph.',
+    'The rose bands, patterned screens and ramp follow the library entrance photograph. The Buddha pavilion stands in the front garden.',
     'books reading university library study',
   ],
   [
@@ -26,7 +26,7 @@ const rows = [
     57,
     18,
     'auditorium',
-    'Blue fins frame the recessed entrance above a broad lawn and columned portico.',
+    'Blue fins frame the recessed entrance above a broad lawn and columned portico. Enter through the middle doors to see the stage, red aisles and tiered seats. Seating counts and dimensions are estimates.',
     'convocation hall events senate',
   ],
   [
@@ -40,7 +40,7 @@ const rows = [
     13,
     11,
     'cs',
-    'The columned front faces north-northeast toward the bus stop across the academic road. Common Mess is behind the building.',
+    'The columned front faces north-northeast toward the bus stop across the academic road. The upper arches and stepped balcony follow the entrance photograph. Common Mess is behind the building.',
     'mca computer science department informatics software',
   ],
   [
@@ -54,7 +54,7 @@ const rows = [
     176,
     9,
     null,
-    'The oval follows the mapped ground. Red earth and a sports pavilion reference campus cricket photographs. The markings are illustrative.',
+    'The oval follows the mapped ground. Red earth and a sports pavilion reference campus cricket photographs. The markings are illustrative. The gym is southeast of Indoor Stadium.',
     'cricket sports board athletics track playground',
   ],
   [
@@ -82,7 +82,7 @@ const rows = [
     83,
     12,
     null,
-    'Boys New PG Hostel, east of the ground. The plan has four courtyard wings around a central court. The arched windows, pergolas, portico, ramp and painted kerbs follow the November 2025 entrance photo. The rear elevations are inferred.',
+    'Boys New PG Hostel, east of the ground. The plan has four courtyard wings around a central court. The arched windows, pergolas, portico, ramp and painted kerbs follow the November 2025 entrance photo. Walk through the porch into the three-level central court. The rear elevations are inferred.',
     'phule phoolay jyotiba jyothirao jyothiba boys new pg hostel new boys hostel pg rooms',
   ],
   [
@@ -110,7 +110,7 @@ const rows = [
     8,
     10,
     null,
-    'The north–south wing has two levels of open corridors, a high plinth and blue edging based on the hostel photo. The exact stair position is inferred.',
+    'The north–south wing has two levels of open corridors, a high plinth and blue edging based on the hostel photo. Step through the porch to the open corridor, a sample room and the red-earth play area. The furniture is illustrative.',
     'jag jeevan ram boys babu jagjivan hostel bjr',
   ],
   [
@@ -208,7 +208,7 @@ const rows = [
     62,
     13,
     null,
-    'Rocky outcrop between the Health Centre and new PG hostel. The name is a preview label. The boulders and peacocks interpret the local description.',
+    'A granite ridge between the Health Centre and new PG hostel. The hill contours and summit heights are estimates. The name is a preview label. The boulders and peacocks interpret the local description.',
     'mountain hill boulder peacock bird nature rocks',
   ],
   [
@@ -269,17 +269,17 @@ const rows = [
   ],
   [
     'engineering',
-    'Engineering & Technology',
+    'KUCET · Engineering & Technology',
     'Academic',
-    -108,
-    -137,
-    -10,
-    67,
-    19,
+    889,
+    -916,
+    78,
+    61,
+    104,
     11,
     'engineering',
-    'The portico and red accents follow the KU engineering photo. The building position is illustrative.',
-    'kuce btech college of engineering mechanical civil',
+    'Across the canal, a red and cream entrance faces the Mucherla Road side. A U-shaped court and workshop sheds follow the satellite view. Rear elevations are estimated.',
+    'kucet kuce btech college of engineering mechanical civil',
   ],
   [
     'admin',
@@ -502,8 +502,8 @@ const rows = [
     5,
     10,
     '2ndgate',
-    'A light stone gateway on the western approach.',
-    'gate 2 gate2 entrance second',
+    'A carved grey torana with paired piers, pendants and an open crest on the western approach.',
+    'gate 2 gate2 2nd gate entrance second',
   ],
   [
     'doa',
@@ -533,6 +533,90 @@ const rows = [
     'Illustrative banking facility near the southern campus edge.',
     'bank cash atm sbi',
   ],
+  [
+    'women',
+    'Engineering & Technology for Women',
+    'Academic',
+    -241,
+    413,
+    -99.5,
+    50,
+    61,
+    15,
+    null,
+    'The three-storey front faces the road from the auditorium. The curved canopy, coloured bays, open portico and planted forecourt follow the tour and college photographs. Two long wings enclose a court facing the playing field.',
+    'womens engineering college girls btech university UCETW KUCEW KUCETW women technology',
+  ],
+  [
+    'gym',
+    'University Gym',
+    'Sports',
+    424,
+    -180,
+    -16,
+    24,
+    20,
+    7,
+    null,
+    'The pitched roof and offset service room follow the overhead view southeast of the Indoor Stadium. Wall and door details are estimated.',
+    'gymnasium indoor stadium fitness training',
+  ],
+  [
+    'buddha',
+    'Buddha Pavilion',
+    'Landmark',
+    -131,
+    -323,
+    -10,
+    6,
+    6,
+    5,
+    null,
+    'In the Central Library garden. The sculpture, marble pavilion, railings and pots follow the shared photograph. The exact spot on the lawn is estimated.',
+    'budha buddhist buddha statue library meditation',
+  ],
+  [
+    'canal',
+    'Kakatiya Canal Bridge',
+    'Landmark',
+    815,
+    -691,
+    -53,
+    35,
+    42,
+    4,
+    null,
+    'Engineering College Road crosses the Kakatiya Canal here. Walk over the bridge toward KUCET. The water level, railings and banks are estimates.',
+    'river srsp canal water bridge engineering road',
+  ],
+  [
+    'engboys',
+    'KUCET Boys Hostel',
+    'Residence',
+    840,
+    -1040,
+    11,
+    64,
+    38,
+    11,
+    null,
+    'Illustrative location. KUCET describes a boys’ hostel with three blocks. The arrangement and architecture are estimates.',
+    'engineering boys residence engg kuce',
+  ],
+  [
+    'enggirls',
+    'KUCET Girls Hostel · C & D',
+    'Residence',
+    99,
+    354,
+    168,
+    65,
+    44,
+    11,
+    null,
+    'Illustrative location near Padmakshi Hostel. KUCET identifies blocks C and D. Their exact buildings and elevations are unverified.',
+    'engineering womens hostel girls engg c block d block kuce',
+  ],
 ];
 export const places = rows.map(([id, name, category, x, z, deg, w, d, h, image, note, keywords], index) => ({
   id,
@@ -549,6 +633,8 @@ export const places = rows.map(([id, name, category, x, z, deg, w, d, h, image, 
   keywords,
   index,
   mapsName: {
+    engineering: 'KUCET',
+    women: 'University College of Engineering and Technology for Women',
     phule: 'Mahatma Jyotirao Phule Boys PG Hostel',
     mess: 'Common Mess',
     canteen: 'Ku Canteen',
@@ -572,16 +658,22 @@ export const places = rows.map(([id, name, category, x, z, deg, w, d, h, image, 
     'rocks',
     'statue',
   ].includes(id),
-  confidence: ['phule', 'mess', 'statue', 'vidya', 'babu'].includes(id)
-    ? 'Photo study'
-    : image
-      ? 'Photo reference'
-      : ['canteen', 'vivekananda', 'newgirls', 'garden'].includes(id)
-        ? 'Roof reference'
-        : id === 'ground'
-          ? 'Mapped outline'
-          : 'Illustrative',
+  confidence: ['engboys', 'enggirls'].includes(id)
+    ? 'Estimated location'
+    : ['phule', 'mess', 'statue', 'vidya', 'babu', 'women', 'buddha', 'engineering'].includes(id)
+      ? 'Photo study'
+      : image
+        ? 'Photo reference'
+        : ['canteen', 'vivekananda', 'newgirls', 'garden'].includes(id)
+          ? 'Roof reference'
+          : id === 'ground'
+            ? 'Mapped outline'
+            : 'Illustrative',
   approx: [
+    'enggirls',
+    'engboys',
+    'buddha',
+    'canal',
     'stop',
     'mast',
     'rocks',

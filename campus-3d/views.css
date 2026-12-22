@@ -622,3 +622,33 @@
     transform: none;
   }
 }
+#inside,
+#visit {
+  color: #fff;
+  background: #176755;
+  border-radius: 10px;
+  font-weight: 650;
+  padding: 0 13px;
+}
+#inside[hidden],
+#visit[hidden] {
+  display: none;
+}
+.actions:has(#inside:not([hidden])) {
+  display: flex;
+  gap: 6px;
+}
+.actions:has(#inside:not([hidden])) button {
+  flex: 1 0 auto;
+  padding: 0 8px;
+}
+@media (max-width: 600px) {
+  #travelTools:has(#visit:not([hidden])) {
+    flex-wrap: wrap;
+    justify-content: end;
+    max-width: 162px;
+  }
+  #travelTools #visit {
+    min-height: 36px;
+  }
+}

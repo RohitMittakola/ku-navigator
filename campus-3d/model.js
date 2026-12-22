@@ -1,3 +1,4 @@
+import { engineeringRoads, waterway, landscape } from './landscape.js';
 import { asphalt, canopy, finish, glazing } from './surfaces.js';
 import * as T from 'three';
 import { places } from './places.js';
@@ -47,7 +48,9 @@ export function makeCampus(scene, collision) {
     '#35465a',
     '#4878ac',
   ]);
-  shapes.glass = shapes.box;
+  shapes.glass = shapes.step = shapes.box;
+  shapes.stage = new T.CylinderGeometry(0.5, 0.5, 1, 40, 1, false, -pi / 2, pi);
+  shapes.glow = shapes.box;
   const batches = new Map(),
     obj = new T.Object3D(),
     temp = new T.Matrix4(),
@@ -60,10 +63,11 @@ export function makeCampus(scene, collision) {
     oz = z;
     yaw = a;
   }
+  let groundOffset = 0;
   function put(shape, x, y, z, w, h, d, color, angle = 0, rz = 0, rx = 0) {
     const X = ox + x * cos(yaw) + z * sin(yaw),
       Z = oz + z * cos(yaw) - x * sin(yaw);
-    obj.position.set(X, y, Z);
+    obj.position.set(X, y + groundOffset, Z);
     obj.rotation.set(rx, yaw + angle, rz, 'YXZ');
     obj.scale.set(w, h, d);
     obj.updateMatrix();
@@ -135,6 +139,18 @@ export function makeCampus(scene, collision) {
   fill(plan.boundary, '#95a465');
   disc(821, -125, 103, 102, '#b4aa75');
   disc(821, -125, 84, 90, '#919c5c');
+  fill(
+    [
+      [803, -980],
+      [825, -1093],
+      [1012, -1102],
+      [1033, -961],
+      [1013, -735],
+      [885, -718],
+      [825, -841],
+    ],
+    '#a6a66d',
+  );
   line(plan.boundary, '#e7ddaa', 4);
   c.save();
   path(plan.boundary);
@@ -161,6 +177,10 @@ export function makeCampus(scene, collision) {
   function clear(x, z, r = 1) {
     return !occupied.some((f) => f(x, z, r));
   }
+  // The open field east of Women's Engineering, visible beside the approach.
+  disc(-124, 391, 73, 66, '#be925f');
+  disc(-124, 391, 69, 62, '#c7a06e');
+  reserve(-124, 391, 138, 124);
   const roads = plan.roads.map(([type, p]) => ({
     p,
     w: { trunk: 9, secondary: 10, tertiary: 8, residential: 7.5, track: 3, path: 2 }[type] || 5.5,
@@ -181,6 +201,13 @@ export function makeCampus(scene, collision) {
       [744.8, -99.7],
     ],
   });
+  engineeringRoads(roads);
+  const canalPath = waterway(roads);
+  for (let i = 1; i < canalPath.length; i++) {
+    const [x, z] = canalPath[i - 1],
+      [u, v] = canalPath[i];
+    reserve((x + u) / 2, (z + v) / 2, 32, Math.hypot(x - u, z - v) + 2, Math.atan2(u - x, v - z));
+  }
   // Keep parked vehicles and light poles off through lanes, including at junctions.
   const lanes = [];
   for (const { p, w } of roads)
@@ -348,7 +375,15 @@ export function makeCampus(scene, collision) {
     g.addColorStop(1, '#26351500');
     disc(x, z, r, r, g);
   }
+  let terrain = () => 0;
   function tree(x, z, s = 1, floral = false) {
+    // Leave the photo view from the auditorium road clear of random planting.
+    if (!ox && !oz && x < -273 && x > -311 && Math.abs(z - 413 - (x + 241) * 0.167) < 7) {
+      // Preserve the rest of the seeded forest.
+      for (let j = 0; j < 4; j++) rand();
+      return;
+    }
+    groundOffset = terrain(x, z);
     const h = s * (5.8 + rand() * 4.5),
       w = s * (5 + rand() * 4);
     shadow(x, z, w * 0.8);
@@ -366,6 +401,10 @@ export function makeCampus(scene, collision) {
           ['#618c42', '#8aa944', '#abbe51'],
         ]);
     const turn = rand() * 6;
+    if (h > 7.25) {
+      cyl(x, 0.55, z, 0.51 * s, 1.1, 0.51 * s, '#e0d2b9');
+      cyl(x, 0.89, z, 0.52 * s, 0.24, 0.52 * s, '#aa5742');
+    }
     for (let j = 0; j < 3; j++) {
       const a = turn + 2.094 * j;
       cyl(
@@ -386,6 +425,7 @@ export function makeCampus(scene, collision) {
       put('leaves', u, h * (0.72 + 0.036 * j), v, w * 1.05, h * 0.88, 1, colors[j], a + 1.5, 0, -0.68);
     }
     put('leaves', x, h * 0.8, z, w * 1.12, w * 0.97, 1, colors[1], turn, 0, -1.01);
+    groundOffset = 0;
   }
   function palm(x, z, s = 1) {
     const h = s * (7.5 + rand() * 2.4);
@@ -446,6 +486,12 @@ export function makeCampus(scene, collision) {
     }
   }
   function car(x, z, a) {
+    // Keep the sightline open from the new KUCET approach.
+    if (!ox && !oz && Math.hypot(x - 960, z + 931) < 12) {
+      rand();
+      return;
+    }
+
     box(x, 0.68, z, 1.92, 0.91, 4.34, choose(['#fcf6ed', '#c2493a', '#3b667b', '#f0c36a', '#ece7da']), a);
     box(x, 1.23, z, 1.75, 0.64, 2.56, '#405662', a);
     box(x, 1.57, z, 1.72, 0.13, 2.41, '#e4e2db', a);
@@ -483,6 +529,8 @@ export function makeCampus(scene, collision) {
                 ? 0
                 : 17;
     if (['babu', 'vidya', 'ambedkar'].includes(id)) reserve(x - 9 * sin(a), z - 9 * cos(a), w + 2, 31, a);
+    if (id === 'babu') reserve(x - 20 * sin(a), z - 20 * cos(a), 68, 44, a);
+    if (id === 'engineering') reserve(910, -865, 100, 50, 0);
     if (id === 'pothana') reserve(x - 14, z - 23, 20, 31, a);
     reserve(x + (sin(a) * extra) / 2, z + (cos(a) * extra) / 2, w + 6, d + extra + 6, a);
     frame(x, z, a);
@@ -530,7 +578,7 @@ export function makeCampus(scene, collision) {
   // Retain other campus footprints as quieter context behind the landmarks.
   for (const [index, polygon] of plan.buildings.entries()) {
     // Roof overhangs and annexes already modelled as part of the mess and Informatics.
-    if ([48, 49, 57].includes(index)) continue;
+    if ([0, 32, 48, 49, 57].includes(index)) continue;
     const xs = polygon.map((p) => p[0]),
       zs = polygon.map((p) => p[1]);
     const w = Math.max(...xs) - Math.min(...xs),
@@ -591,6 +639,21 @@ export function makeCampus(scene, collision) {
     }
   }
   owner = null;
+  const grain = document.createElement('canvas');
+  grain.width = grain.height = 256;
+  const grainMap = new T.CanvasTexture(grain);
+  grainMap.wrapS = grainMap.wrapT = T.RepeatWrapping;
+  const nearRoad = (x, z, r) => lanes.some((test) => test(x, z, r));
+  terrain = landscape(
+    { box, c, put, rand, canalPlace: places.find((p) => p.id === 'canal'), bank: plan.roads[72][1] },
+    plan.boundary,
+    canalPath,
+    nearRoad,
+    clear,
+    grainMap,
+    collision,
+    addObject,
+  );
   // Street planting, vehicles and light poles follow mapped road tangents.
   for (const { p, w } of roads)
     for (let i = 1; i < p.length; i++) {
@@ -612,6 +675,8 @@ export function makeCampus(scene, collision) {
           poleZ = Z - sin(a) * (w / 2 + 0.9);
         if (
           w > 4 &&
+          Math.hypot(poleX - 815, poleZ + 691) > 42 &&
+          Math.hypot(poleX - 114, poleZ + 547) > 7 &&
           Math.hypot(X + 300, Z + 333) > 40 &&
           l % 40 < 16 &&
           !lanes.some((test) => test(poleX, poleZ, 0.55))
@@ -633,7 +698,7 @@ export function makeCampus(scene, collision) {
     }
   // Frame the front of each building without blocking the comparison view.
   for (const { x, z, a, d, w, id } of places) {
-    if (['ground', 'rocks', 'statue', 'mast', 'garden', 'stop'].includes(id)) continue;
+    if (['ground', 'rocks', 'statue', 'mast', 'garden', 'stop', 'canal', 'buddha'].includes(id)) continue;
     reserve(x + sin(a) * (d / 2 + 24), z + cos(a) * (d / 2 + 24), 18, 48, a);
     for (const side of [-1, 1])
       for (let i = 0; i < 5; i++) {
@@ -644,17 +709,24 @@ export function makeCampus(scene, collision) {
         if (clear(X, Z, 2)) tree(X, Z, 0.85 + rand() * 0.5, i === 0);
       }
   }
-  for (let i = 0; i < 6850; i++) {
+  for (let i = 0; i < 7650; i++) {
     const x = rand() * 2160 - 1060,
-      z = rand() * 1590 - 940;
+      z = rand() * 1750 - 1100;
     if (!clear(x, z, 3) || Math.sin(x * 0.035) + Math.cos(z * 0.049) + rand() < 0.12) continue;
     tree(x, z, 0.75 + rand() * 0.7, rand() < 0.034);
     if (rand() < 0.24 && clear(x + 6, z + 5, 3)) tree(x + 6, z + 5, 0.8);
   }
 
+  // Wooded slopes, an unpaved edge behind Babu's play area and canal-side scrub.
+  for (let i = 0; i < 2400; i++) {
+    const x = rand() * 1730 - 670,
+      z = rand() * 1460 - 1040;
+    if (!clear(x, z, 2.5)) continue;
+    if (terrain(x, z) > 1.1 || z < -690 || (x < 72 && x > 15 && z < -517 && z > -597))
+      tree(x, z, 0.7 + rand() * 0.86);
+  }
   // Slight pigment variation on the terrain.
-  const grain = document.createElement('canvas');
-  grain.width = grain.height = 256;
+
   const ink = grain.getContext('2d');
   const pixels = ink.createImageData(256, 256);
   for (let i = 0; i < pixels.data.length; i += 4) {
@@ -671,15 +743,14 @@ export function makeCampus(scene, collision) {
   tex.anisotropy = 8;
   // Preserve fine pavement and gravel detail when viewed at eye level.
   const groundMaterial = new T.MeshLambertMaterial({ map: tex });
-  const grainMap = new T.CanvasTexture(grain);
-  grainMap.wrapS = grainMap.wrapT = T.RepeatWrapping;
+
   groundMaterial.onBeforeCompile = (shader) => {
     shader.uniforms.fineGrain = { value: grainMap };
     shader.fragmentShader =
       'uniform sampler2D fineGrain;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
-        '#include <map_fragment>\n diffuseColor.rgb *= 0.65 + 0.47 * texture2D(fineGrain, vMapUv*680.0).r + .15 * texture2D(fineGrain,vMapUv*18.).r + .1 * texture2D(fineGrain,vMapUv*147.).r;',
+        '#include <map_fragment>\n diffuseColor.rgb *= 0.55 + 0.47 * texture2D(fineGrain, vMapUv*680.0).r + .35 * texture2D(fineGrain,vMapUv*18.).r + .1 * texture2D(fineGrain,vMapUv*147.).r;',
       );
   };
   const glass = glazing(grainMap),
@@ -701,10 +772,11 @@ export function makeCampus(scene, collision) {
   horizon.rotation.x = -pi / 2;
   horizon.position.y = -2;
   scene.add(horizon);
+  const glow = new T.MeshBasicMaterial();
   for (const { shape, owner, ms, colors } of batches.values()) {
     const mesh = new T.InstancedMesh(
       shapes[shape],
-      { glass, leaves: foliage, rock: rockMat, smooth: smoothMat }[shape] ?? material,
+      { glass, glow, leaves: foliage, rock: rockMat, smooth: smoothMat }[shape] ?? material,
       ms.length / 16,
     );
     for (let i = 0; i < mesh.count; i++) {
@@ -716,6 +788,7 @@ export function makeCampus(scene, collision) {
   }
   return {
     ground,
+    terrain,
     grainMap,
     span,
     outlines,
