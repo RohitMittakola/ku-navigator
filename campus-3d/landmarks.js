@@ -1,0 +1,395 @@
+const pi = Math.PI;
+const cream = '#fff0cd',
+  stone = '#ece1cc',
+  glass = '#324e5c',
+  blue = '#173b90',
+  dark = '#263c44';
+const paints = {
+  library: ['#fff0ba', '#e9a195'],
+  auditorium: ['#ffe38c', blue],
+  mca: ['#fff6df', '#d7b291'],
+  pharmacy: ['#fce8b1', '#a8b1bb'],
+  botany: ['#fff7df', '#e48069'],
+  commerce: ['#f4d18a', '#795840'],
+  engineering: ['#fff7e5', '#b24548'],
+  admin: ['#eceddb', '#397499'],
+  guest: ['#f9efdf', '#d79085'],
+  health: ['#bc6b4d', '#fff6e9'],
+  sdlce: ['#f7f1e1', '#eebf61'],
+  exam: ['#fff8ea', '#d3b59a'],
+  pothana: ['#fff0b4', '#dc8795'],
+  padmakshi: ['#f1d4ac', '#438fac'],
+  humanities: ['#cee1ad', '#619881'],
+  digital: ['#f2d59b', '#c48151'],
+  chemistry: ['#fff3d8', '#ba794f'],
+  math: ['#ffe6bf', '#ce8f5b'],
+  geology: ['#fff2d9', '#8fa784'],
+  sbi: ['#e8eff0', '#347998'],
+};
+export function landmark(p, tools) {
+  const { id, name, w, h, d } = p,
+    { box, cyl, put, sign, c, palm, shrub, lamp, car, disc, rand } = tools;
+  const front = d / 2,
+    side = w / 2;
+  const [wall, trim] = paints[id] || ['#f1e4c8', '#9a7258'];
+  function paving(x, z, width, depth, color) {
+    c.fillStyle = color;
+    c.fillRect(x - width / 2, z - depth / 2, width, depth);
+  }
+  function slab(y, width, depth, color, height = 0.36, z = 0, x = 0) {
+    box(x, y, z, width, height, depth, color);
+  }
+  function steps(z, width, n = 5) {
+    for (let i = 0; i < n; i++)
+      box(0, 0.09 * (n - i), z + 0.39 * i, width, (n - i) * 0.18, 0.42, i % 2 ? '#d8b996' : '#edd6b3');
+  }
+  function column(x, z, height, r, color = cream) {
+    cyl(x, height / 2, z, r, height, r, color);
+    for (const y of [0.25, height - 0.22]) cyl(x, y, z, r * 1.36, 0.44, r * 1.36, color);
+  }
+  function screen(x, y, z, width, height, color) {
+    box(x, y, z, width, height, 0.28, '#897557');
+    for (let j = -width / 2; j <= width / 2; j += 0.55) box(x + j, y, z + 0.2, 0.22, height, 0.25, color);
+    for (let j = -height / 2; j <= height / 2; j += 0.49) box(x, y + j, z + 0.2, width, 0.2, 0.23, color);
+  }
+  function roof(width, depth, y) {
+    slab(y, width + 1, depth + 1, cream, 0.52);
+    slab(y + 0.3, width - 0.5, depth - 0.5, '#d4c6ac', 0.15);
+    for (const s of [-1, 1]) {
+      box(s * (width / 2 - 0.1), y + 0.58, 0, 0.36, 0.86, depth, cream);
+      box(0, y + 0.58, s * (depth / 2 - 0.1), width, 0.86, 0.36, cream);
+    }
+    box(-width * 0.22, y + 1.6, -depth * 0.23, 6, 3.05, 4.7, wall);
+    box(-width * 0.22, y + 3.21, -depth * 0.23, 6.6, 0.4, 5.2, cream);
+    for (let j = 0; j < 2; j++) {
+      const x = width * 0.32 - j * 2.6;
+      cyl(x, y + 1.51, -depth * 0.28, 2.2, 2.4, 2.2, '#5e686a');
+      cyl(x, y + 2.79, -depth * 0.28, 1.55, 0.23, 1.55, '#434d50');
+    }
+  }
+  function garden(length) {
+    paving(0, front + length / 2, w + 3, length + 1, '#9fbd63');
+    paving(0, front + length / 2, 10, length, '#eed1ad');
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < length - 6; j += 8) palm(s * 8, front + 5 + j, 0.98);
+      shrub(s * 5.5, front + length / 2 + 1, 1, length - 3);
+      for (let j = 4; j < length - 2; j += 2) {
+        put('crown', s * 5.5, 1.36, front + j, 1.18, 0.65, 1.1, j % 4 ? '#f17459' : '#ffe6a2');
+      }
+      lamp(s * 6.6, front + length - 1.5);
+      if (w > 34) shrub(s * (side - 1), front + length / 2, 1.6, length - 2);
+    }
+  }
+  if (id === 'ground') {
+    // Two semicircles centred 78 m apart match the long axis of the OSM oval.
+    for (let i = 0; i <= 7; i++) {
+      const r = 49 - i * 1.35;
+      c.beginPath();
+      c.roundRect(-r, -39 - r, 2 * r, 78 + 2 * r, r);
+      c.fillStyle = i === 0 ? '#b86340' : i === 7 ? '#d7a069' : '#c97a53';
+      c.fill();
+      c.strokeStyle = '#ffdfae';
+      c.lineWidth = 0.45;
+      c.stroke();
+    }
+    for (let i = 0; i < 400; i++)
+      disc(rand() * 63 - 31, rand() * 112 - 56, rand() * 5, rand() * 3, '#bd793c16');
+    paving(0, 0, 4.6, 23, '#eac68a');
+    for (const s of [-1, 1]) {
+      paving(0, s * 9, 4, 0.22, '#fff5d8');
+      for (let k = -1; k <= 1; k++) box(k * 0.16, 0.48, s * 10, 0.08, 0.96, 0.08, cream);
+      for (let i = 0; i < 6; i++) box(-53 + i * 0.9, 1.8 - i * 0.3, s * 12, 1, 3.6 - i * 0.6, 23, '#e6cfab');
+      for (const j of [-1, 1]) {
+        const x = s * 43,
+          z = j * 53;
+        cyl(x, 12, z, 0.49, 24, 0.49, '#757875');
+        box(x, 24, z, 4.7, 2.6, 0.44, dark);
+        for (let k = 0; k < 4; k++) box(x - 1.65 + k * 1.1, 24, z - j * 0.25, 0.94, 1.9, 0.24, cream);
+      }
+    }
+    box(-59, 3, 0, 10, 6, 50, cream);
+    for (let i = -24; i <= 24; i += 4) {
+      box(-53, 3, i, 2, 5, 3.5, glass);
+      column(-48, i, 8, 0.6);
+    }
+    box(-54, 8, 0, 15, 0.65, 52, '#498198');
+    box(-46.7, 7.45, 0, 0.32, 1.16, 52, '#285075');
+    sign('SPORTS BOARD    •    KAKATIYA UNIVERSITY', 7.45, 0, 36, 1.5, '#1b486a', '#fffdf5', -46.45, pi / 2);
+    for (let i = -18; i <= 18; i += 3) {
+      box(-50.6, 1.73, i, 0.68, 0.52, 2.72, '#6795a8');
+      box(-52, 2.77, i, 0.68, 0.52, 2.72, '#d8a653');
+    }
+    return;
+  }
+  if (id === 'gate1' || id === 'gate2') {
+    const stone = id === 'gate1' ? '#4a4c5b' : '#a09886',
+      edge = id === 'gate1' ? '#75737e' : '#c4b8a5';
+    paving(0, 0, 15, 26, '#938f83');
+    for (const s of [-1, 1]) {
+      for (const x of [s * 6.1, s * 8.55]) {
+        box(x, 5.3, 0, 1.9, 10.6, 2.3, stone);
+        for (let j = 0; j < 12; j++) box(x, j * 0.87 + 0.42, 0, j % 3 === 0 ? 2.32 : 2.09, 0.24, 2.55, edge);
+        for (let j = 0; j < 5; j++) box(x, 10.5 + j * 0.43, 0, 2.7 - j * 0.28, 0.35, 2.85 - j * 0.28, stone);
+      }
+      for (let j = 0; j < 4; j++) box(s * (10 + j * 0.6), 9 + j * 0.48, 0, 1.3, 0.53, 1.5, stone);
+      put('crown', s * 12, 11, 0, 1.55, 1.8, 1.5, edge);
+      box(s * 16, 1.1, 0, 13, 2.2, 0.8, edge);
+      for (let j = 0; j < 14; j++) box(s * (10 + j * 0.94), 3, 0, 0.13, 2.2, 0.13, stone);
+      box(s * 16, 4, 0, 13, 0.14, 0.19, stone);
+      palm(s * 12, -4);
+    }
+    for (let j = 0; j < 4; j++)
+      box(0, 8.1 + j * 0.81, 0, j < 2 ? 23 : 12, 0.65, 2 + j * 0.17, j % 2 ? edge : stone);
+    for (let i = -5; i <= 5; i++) {
+      put('crown', i * 0.93, 7.6, 0, 0.85, 1.18, 1.45, edge);
+      cyl(i, 11.34, 0, 0.54, 1.35, 0.52, stone);
+    }
+    box(0, 12, 0, 11, 0.47, 1.1, stone);
+    sign('KAKATIYA UNIVERSITY', 5.8, 1.35, 11.5, 1.7, '#234885', '#ffffff', 13);
+    for (const x of [9, 17]) box(x, 2.68, 1, 0.26, 5.35, 0.25, stone);
+    return;
+  }
+  paving(0, 0, w + 5, d + 5, '#d7bf98');
+  if (id === 'canteen') {
+    paving(0, 9, 36, 34, '#dfc69d');
+    box(0, 2.6, -3, w, 5, 10, '#f5d290');
+    for (let j = -12; j <= 12; j += 6) {
+      box(j, 2.25, 2.1, 5, 2.75, 0.18, '#384b46');
+      box(j, 1.1, 2.7, 5, 0.19, 1.3, cream);
+      column(j, 10, 4.8, 0.45, '#396f68');
+    }
+    for (const s of [-1, 1]) box(0, 5.98, 1 + s * 5, 33, 0.53, 10.8, '#bb5435', 0, 0, s * 0.18);
+    for (let j = -16; j <= 16; j += 0.8)
+      for (const s of [-1, 1]) box(j, 6.25, 1 + s * 5, 0.13, 0.12, 10.8, '#e58250', 0, 0, s * 0.18);
+    sign('UNIVERSITY CANTEEN', 4.92, 11.4, 14, 1.36, '#14594d');
+    for (let j = -12; j <= 12; j += 6)
+      for (const z of [7, 15, 21]) {
+        cyl(j, 0.64, z, 0.32, 1.28, 0.32, dark);
+        cyl(j, 1.28, z, 2.8, 0.19, 2.8, cream);
+        for (const s of [-1, 1]) box(j + s * 1.74, 0.54, z, 0.65, 1.08, 2.4, '#9b5434');
+        if (z > 7) {
+          cyl(j, 1.9, z, 0.12, 3.8, 0.12, stone);
+          put('cone', j, 3.9, z, 4.8, 1.1, 4.8, j % 12 ? '#da6b37' : '#30857a');
+        }
+      }
+    for (const s of [-1, 1]) {
+      shrub(s * 17, 14, 1, 20);
+      palm(s * 16, 19);
+    }
+    return;
+  }
+  if (id === 'stadium') {
+    box(0, 5, 0, w, 10, d, '#d8d9ce');
+    for (let i = -4; i <= 4; i++) {
+      const a = i * 0.21;
+      box(14 * Math.sin(a), 14 * Math.cos(a) - 1, 0, 3.3, 0.46, d + 1, '#558796', 0, -a);
+    }
+    for (const s of [-1, 1]) box(s * side, 7, 0, 0.32, 2, d, glass);
+    for (let j = -8; j < 9; j += 2) box(j, 8.1, front + 0.18, 1.72, 1.24, 0.32, glass);
+    box(0, 2, front, 6, 4, 0.5, dark);
+    sign('INDOOR STADIUM', 5.3, front + 0.45, 13, 1.75);
+    return;
+  }
+  if (id === 'auditorium') {
+    box(0, 7, -2, w - 5, 14, d - 4, wall);
+    for (const s of [-1, 1]) {
+      box(s * 19.6, 6.8, 0, 6.7, 13.6, d - 1, wall);
+      box(s * 16, 8.9, front - 4, 3, 17.8, 8, wall);
+      for (let k = 0; k < 5; k++) box(s * 22.98, 8, k * 8 - 17, 0.28, 7, 2.4, glass);
+    }
+    box(0, 9, front - 6, 30, 18, 8, wall);
+    slab(14.05, w - 5, d - 12, '#ddcda8', 0.55, -6);
+    for (let j = -17; j <= 17; j += 2) box(j, 14.43, -6, 0.27, 0.3, d - 13, cream);
+    box(0, 8.9, front - 1.4, 29, 15, 0.5, '#2e5284');
+    box(0, 5.25, front - 0.7, 13.5, 10.5, 1, '#35343a');
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 5; j++) {
+        const x = s * (7.9 + j * 1.7);
+        for (const y of [5.05, 12.75]) box(x, y, front - 0.76, 1.5, y > 6 ? 5 : 3.1, 0.3, '#4878ac');
+        box(x + 0.8, 8.5, front - 0.42, 0.14, 14, 0.32, '#f2d993');
+      }
+      for (const y of [1.55, 8.32, 16]) box(s * 11.65, y, front, 9, 2.3, 0.65, wall);
+      column(s * 4.1, front + 4.55, 10.7, 1.32);
+      for (let i = 0; i < 4; i++) cyl(s * 4.1, 0.36 + i * 0.68, front + 4.55, 1.6, 0.53, 1.6, blue);
+      for (const x of [7.4, 12.4, 15.7]) box(s * x, 8.67, front + 0.28, 0.33, 17.4, 0.82, cream);
+    }
+    for (let j = -3; j <= 3; j++) box(j * 1.96, 15.6, front + 0.21, 0.68, 6.5, 0.98, blue);
+    for (const s of [-1, 1]) {
+      box(s * 1.62, 2.7, front + 0.11, 3.16, 4.8, 0.24, '#534745');
+      box(s * 0.21, 2.43, front + 0.28, 0.08, 0.76, 0.1, '#dcb677');
+      for (const j of [0, 1, 2]) box(s * (18 + j * 1.28), 9, front - 0.4, 0.46, 1.1, 0.4, '#775b34');
+    }
+    box(0, 10.55, front + 2.2, 14, 0.74, 7, cream);
+    box(0, 11.99, front + 5.36, 14, 2.61, 0.77, blue);
+    sign('A U D I T O R I U M', 12.29, front + 5.77, 13.55, 1.59, blue);
+    sign('KAKATIYA UNIVERSITY', 11.22, front + 5.78, 10, 0.78, blue);
+    steps(front + 4.7, 12);
+    paving(0, front + 8, w + 2, 6, '#e1ca9f');
+    for (let i = 0; i < 5; i++) box(0, 0.055, front + 6.85 + i * 0.9, w, 0.08, 0.08, '#b89a79');
+    paving(0, front + 24, w + 6, 26, '#94b358');
+    for (const s of [-1, 1]) {
+      shrub(s * 15, front + 2, 11, 1.2);
+      for (let j = 0; j < 4; j++) lamp(s * 21, front + 6 + j * 8);
+    }
+    return;
+  }
+
+  // Recessed glazing, individual shades, floor bands and side windows.
+  const levels = h > 12 ? 3 : h < 8 ? 1 : 2,
+    level = h / levels;
+  box(0, h / 2, 0, w, h, d, wall);
+  roof(w, d, h);
+  slab(0.42, w + 0.65, d + 0.65, '#b09a84', 0.84);
+  const bays = Math.floor((side - 5) / 3.9),
+    spacing = (side - 5) / bays;
+  for (let f = 0; f < levels; f++) {
+    const y = f * level + level * 0.53;
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < bays; j++) {
+        const x = s * (5 + spacing * (j + 0.5));
+        box(x, y, front + 0.04, 2.53, 2.55, 0.3, glass);
+        box(x, y, front + 0.225, 0.115, 2.5, 0.13, '#81969a');
+        box(x, y + 0.43, front + 0.225, 2.55, 0.09, 0.12, '#9aa496');
+        box(x, y + 1.38, front + 0.35, 3.08, 0.22, 1, id === 'pharmacy' ? '#8298aa' : cream);
+        if (['commerce', 'engineering', 'mca', 'sdlce'].includes(id))
+          box(x - (s * spacing) / 2, y, front + 0.1, id === 'engineering' ? 1.2 : 0.49, level, 0.8, trim);
+      }
+      for (let j = 2.3; j < d - 1; j += 4.4) {
+        box(s * side, y, front - j, 0.2, 2.5, 2.7, glass);
+        box(s * (side + 0.23), y + 1.35, front - j, 1, 0.22, 3.12, cream);
+      }
+    }
+    box(0, y, -front, w - 3, 2.4, 0.22, '#597079');
+    slab(
+      (f + 1) * level - (id === 'library' ? 0.61 : 0.22),
+      w + 0.92,
+      d + 0.94,
+      trim,
+      id === 'library' ? 1.4 : 0.53,
+    );
+  }
+  box(0, 2.48, front + 0.2, 7.7, 4.6, 0.55, dark);
+  for (const i of [-1, 0, 1]) box(i * 2.2, 2.5, front + 0.55, 0.12, 4.5, 0.15, '#bcaf99');
+  if (id === 'library') {
+    garden(43);
+    box(0, 8.92, front + 0.17, 3.6, 2.62, 0.34, glass);
+    box(0, 8.92, front + 0.42, 0.12, 2.65, 0.15, '#b5b9ac');
+    for (const s of [-1, 1]) box(s * 10, 12.55, -5, 15, 0.35, 6, '#d1bfa7');
+    for (const s of [-1, 1]) {
+      screen(s * 10.6, 3.08, front + 2, 10.8, 5.2, '#e7cb8b');
+      box(s * 5, 2.95, front + 2, 0.7, 5.9, 0.74, wall);
+      box(s * 21, 5.8, front + 0.5, 1.3, 11.7, 1.25, '#f3c7a6');
+      for (let j = 0; j < 5; j++) box(s * (12.6 + j * 2.32), 3, front + 2.8, 0.27, 5.84, 0.48, cream);
+    }
+    box(0, 5.96, front + 1.7, 34, 1.17, 4.7, trim);
+    box(0, 11.65, front + 0.39, w + 1, 2, 1.1, trim);
+    sign('U N I V E R S I T Y   L I B R A R Y', 11.65, front + 0.97, 20, 1.71, trim, '#4b3e3b');
+    sign('UNIVERSITY LIBRARY', 5.87, front + 4.08, 8, 0.94, '#3e464b');
+    steps(front + 2, 9);
+    box(-3.25, 0.53, front + 7, 2.46, 0.34, 10.2, stone, 0, 0, 0.09);
+    for (const x of [-4.5, -2]) {
+      box(x, 1.58, front + 7, 0.11, 0.12, 10.35, '#78776a', 0, 0, 0.09);
+      for (let i = 0; i < 6; i++) box(x, 1.05 - i * 0.16, front + 2 + i * 2, 0.09, 1.87, 0.09, '#767568');
+    }
+    for (const s of [-1, 1])
+      for (let j = 0; j < 3; j++) {
+        const z = front + 10 + 10 * j;
+        shrub(s * 16, z, 11, 1.2);
+        cyl(s * 15, 0.29, z + 4, 5.6, 0.5, 5.6, '#d7ae87');
+        cyl(s * 15, 0.68, z + 4, 4.96, 0.66, 4.96, '#6f9538');
+        palm(s * 15, z + 4, 0.81);
+      }
+    paving(0, front + 46, 11, 11, '#e7d1ad');
+    return;
+  }
+  if (id === 'exam') {
+    for (let i = -4; i <= 4; i++) {
+      box(i * 5, h + 0.76, front, 5.2, 1.3, 1.18, wall);
+      for (const s of [-1, 1]) box(i * 5 + 1.3 * s, h + 1.49, front, 2.7, 0.22, 1.3, cream, 0, -s * 0.17);
+    }
+  }
+  if (id === 'mca') {
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 8; j++) box(s * (0.5 + 0.64 * j), 5.77, front + 6.35, 0.13, 1.16, 0.13, trim);
+      box(s * 2.75, 6.35, front + 6.35, 5.54, 0.15, 0.16, trim);
+      box(s * 4, 1.35, front + 7.4, 0.18, 1.06, 3.4, cream, 0, 0, 0.21);
+    }
+  }
+  if (id === 'admin') {
+    box(-14, 8, front + 1, 12, 16, 4, '#24779a');
+    for (let j = 0; j < 7; j++) box(-19 + j * 1.7, 8, front + 3, 0.12, 16, 0.16, '#b9d2da');
+    for (let j = 0; j < 6; j++) box(-14, 1 + j * 2.7, front + 3, 12, 0.13, 0.16, cream);
+    disc(0, front + 20, 18, 12, '#dfc8a4');
+    disc(0, front + 20, 13, 9, '#7eaa51');
+    cyl(0, 1, front + 20, 3, 2, 3, stone);
+    cyl(0, 6, front + 20, 0.18, 11, 0.18, dark);
+  }
+  if (id === 'botany' || id === 'pharmacy') garden(23);
+  else {
+    paving(0, front + 7, w * 0.77, 15, '#e3c9a0');
+    for (const s of [-1, 1]) {
+      shrub(s * side * 0.7, front + 2, side * 0.6, 1.35);
+      if (w > 32) {
+        palm(s * (side - 1), front + 6);
+        lamp(s * 8, front + 10);
+      }
+    }
+    if (w > 40) car(-side * 0.58, front + 7, 0.13);
+  }
+  if (id === 'pothana' || id === 'padmakshi') {
+    for (const s of [-1, 1]) {
+      screen(s * 6.6, h / 2, front + 0.55, 5, h - 0.2, '#ebd198');
+      box(s * 9.5, h / 2, front + 0.65, 1.18, h, 1.25, trim);
+    }
+  }
+  if (id === 'engineering') {
+    for (const s of [-1, 1]) box(s * 8.5, 6.7, front + 0.64, 1, 13.4, 1.45, trim);
+    box(0, 12.59, front + 0.64, 18, 1.63, 1.45, trim);
+    box(0, 12.59, front + 1.41, 17.2, 0.46, 0.21, cream, 0, -0.061);
+  }
+  if (id === 'guest') {
+    cyl(0, 0.46, front + 12, 7, 0.92, 7, '#a74737');
+    cyl(0, 1, front + 12, 6, 0.95, 6, '#6d963f');
+  }
+  if (id === 'sdlce') {
+    cyl(0, h + 1.3, front, 12, 0.82, 12, '#6f4f3f');
+    for (const s of [-1, 1]) {
+      box(s * 15, h / 2, front + 0.45, 6, h + 0.94, 0.55, trim);
+      for (const y of [2.5, 7.2, 11.9]) box(s * 15, y, front + 0.79, 2.68, 2.7, 0.4, glass);
+      box(s * 2.4, 11.5, front + 0.2, 2.65, 2.7, 0.36, glass);
+    }
+  }
+  const tall = ['engineering', 'mca', 'commerce', 'botany', 'pharmacy', 'guest', 'exam'].includes(id);
+  const porch = id === 'mca' ? 6.25 : 4.4;
+  for (const s of [-1, 1]) {
+    const color = ['botany', 'guest', 'mca'].includes(id) ? trim : cream;
+    column(s * 5, front + porch - 0.57, tall ? h : 5, 1.03, color);
+    if (tall) box(s * 5, h / 2, front + 0.7, 0.7, h, 1.4, color);
+  }
+  if (tall) {
+    slab(h, 12.5, porch + 1, trim, 0.68, front + porch * 0.5);
+    if (id !== 'mca') box(0, h - 2.73, front + 0.28, 6.6, 3, 0.49, glass);
+    else for (const s of [-1, 1]) box(2 * s, 8.2, front + 0.28, 2.3, 3.1, 0.53, glass);
+  }
+  steps(front + porch, 10, 4);
+  slab(4.86, 13, porch + 1.3, cream, 0.74, front + porch * 0.5);
+  const title =
+    {
+      mca: 'INFORMATICS',
+      botany: 'DEPT. OF BOTANY',
+      pharmacy: 'PHARMACEUTICAL SCIENCES',
+      guest: 'KU GUEST HOUSE',
+      sdlce: 'SDLCE',
+      commerce: 'COMMERCE & BUSINESS MANAGEMENT',
+    }[id] || name.toUpperCase();
+  const upper = id === 'mca' || id === 'guest';
+  sign(
+    title,
+    upper ? h : 5,
+    front + porch + 0.7,
+    upper ? 12.6 : 14.5,
+    1.45,
+    id === 'botany' ? '#16689d' : id === 'commerce' ? '#234572' : '#fff4dc',
+    id === 'botany' || id === 'commerce' ? 'white' : '#1f3747',
+  );
+}

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KU Navigator · 3D campus preview</title>
+<style>/* style */</style>
+</head>
+<body>
+<main id="map" aria-label="Interactive Kakatiya University campus">
+  <div id="loading" role="status">Building Kakatiya University…</div>
+  <div id="labels"></div>
+</main>
+<header>
+  <div class="bar panel">
+    <button id="brand" title="About this preview" aria-label="About KU Navigator">
+      <svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.4"><rect width="40" height="40" rx="12" fill="#124e42" stroke="none"/><path d="M6 13h28M8 17h24M10 10h20M13 7v3m5-3v3m5-3v3m5-3v3M12 18v13m4-13v13m8-13v13m4-13v13M9 31h9m4 0h9" stroke-linecap="round"/></svg>
+      <span>KU Navigator<small>Kakatiya University</small></span>
+    </button>
+    <div class="find"><i data-icon="search"></i><input id="search" type="search" placeholder="Search campus" aria-label="Search all campus places" autocomplete="off" aria-controls="directory"><kbd>/</kbd></div>
+  </div>
+  <button class="panel" id="browse"><i data-icon="grid"></i>Places</button>
+  <div class="panel" id="modes"><button id="mode2">2D</button><button id="mode3" class="active">3D</button></div>
+</header>
+<section id="directory" class="panel" hidden>
+  <div class="heading"><strong>Campus places</strong><button data-icon="close" aria-label="Close places" id="dismiss"></button></div>
+  <div id="filters"></div><div id="results"></div>
+</section>
+<nav aria-label="Map tools">
+  <button id="north" class="panel" title="Face north" aria-label="Face north"><span>N</span><svg viewBox="0 0 32 32" width="28" height="28"><path fill="#cf613e" d="M16 1 25 26 16 21Z"/><path fill="#173e38" d="M16 1 7 26 16 21Z"/></svg></button>
+  <div class="panel group">
+    <button id="in" data-icon="plus" title="Zoom in" aria-label="Zoom in"></button>
+    <button id="out" data-icon="minus" title="Zoom out" aria-label="Zoom out"></button>
+  </div>
+  <div class="panel group turns">
+    <button id="left" data-icon="left" title="Rotate left" aria-label="Rotate left"></button>
+    <button id="right" data-icon="right" title="Rotate right" aria-label="Rotate right"></button>
+  </div>
+  <button id="overview" class="panel" title="Show entire campus" aria-label="Show entire campus" data-icon="fit"></button>
+</nav>
+<aside id="card" class="panel" aria-live="polite">
+  <div class="heading">
+    <div id="category"></div>
+    <div class="step"><button id="prev" data-icon="back" title="Previous place" aria-label="Previous place"></button><span id="counter"></span><button id="next" data-icon="forward" title="Next place" aria-label="Next place"></button><button id="hide" data-icon="close" title="Close card" aria-label="Close card"></button></div>
+  </div>
+  <div class="content">
+    <button id="photo" title="View model notes and reference"></button>
+    <div class="title"><h1></h1><button id="details"></button></div>
+  </div>
+  <div class="actions">
+    <button id="focus"></button>
+    <button id="all"><i data-icon="map"></i>Overview</button>
+  </div>
+</aside>
+<button id="info" class="panel" aria-label="About the map" data-icon="info"></button>
+<footer><span>3D preview</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></footer>
+<dialog><div class="heading"><strong id="caption"></strong><button data-icon="close" aria-label="Close" id="close"></button></div><div id="notes"></div></dialog>
+<script>/* app */</script>
+</body></html>
