@@ -1,3 +1,4 @@
+import { asphalt, canopy, finish, glazing } from './surfaces.js';
 import * as T from 'three';
 import { places } from './places.js';
 import plan from './plan.json';
@@ -23,13 +24,30 @@ export function makeCampus(scene, collision) {
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const choose = (list) => list[Math.floor(rand() * list.length)];
   const material = new T.MeshLambertMaterial({ flatShading: true });
+  const archProfile = new T.Shape();
+  archProfile.absellipse(0, 0, 0.5, 1, 0, Math.PI, false, 0);
+  archProfile.closePath();
   const shapes = {
+    leaves: new T.PlaneGeometry(),
+    smooth: new T.SphereGeometry(0.5, 16, 12),
+    rock: new T.DodecahedronGeometry(0.5, 1),
+    arch: new T.ExtrudeGeometry(archProfile, { depth: 1, bevelEnabled: false }),
     box: new T.BoxGeometry(),
     round: new T.CylinderGeometry(0.5, 0.5, 1, 12),
     tree: new T.IcosahedronGeometry(0.5, 0),
     crown: new T.DodecahedronGeometry(0.5, 0),
     cone: new T.CylinderGeometry(0.08, 0.5, 1, 8),
   };
+  const glazingColors = new Set([
+    '#324e5c',
+    '#24303b',
+    '#435466',
+    '#54616d',
+    '#247598',
+    '#35465a',
+    '#4878ac',
+  ]);
+  shapes.glass = shapes.box;
   const batches = new Map(),
     obj = new T.Object3D(),
     temp = new T.Matrix4(),
@@ -51,6 +69,7 @@ export function makeCampus(scene, collision) {
     obj.updateMatrix();
     if (y - h / 2 < 1.75 && y + h / 2 > 0.83 && (shape === 'box' || shape === 'round'))
       collision.box(X, Z, w, d, yaw + angle);
+    if (shape === 'box' && glazingColors.has(color)) shape = 'glass';
     const group = owner?.id === 'library' && z > owner.d / 2 + 14 ? null : owner;
     const key = (group?.id || '') + ':' + shape + ':' + Math.floor(X / 250) + ':' + Math.floor(Z / 250);
     if (!batches.has(key)) batches.set(key, { shape, owner: group, ms: [], colors: [] });
@@ -113,7 +132,9 @@ export function makeCampus(scene, collision) {
   }
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  fill(plan.boundary, '#abbe7a');
+  fill(plan.boundary, '#95a465');
+  disc(821, -125, 103, 102, '#b4aa75');
+  disc(821, -125, 84, 90, '#919c5c');
   line(plan.boundary, '#e7ddaa', 4);
   c.save();
   path(plan.boundary);
@@ -145,6 +166,21 @@ export function makeCampus(scene, collision) {
     w: { trunk: 9, secondary: 10, tertiary: 8, residential: 7.5, track: 3, path: 2 }[type] || 5.5,
     type,
   }));
+  // Access drives at the east hostel, plus the link north of the auditorium garden.
+  roads.push({
+    type: 'service',
+    w: 5,
+    p: [
+      [772.9, -199.3],
+      [801, -191],
+      [837, -180],
+      [874, -170],
+      [889, -157],
+      [862, -68],
+      [850, -61],
+      [744.8, -99.7],
+    ],
+  });
   // Keep parked vehicles and light poles off through lanes, including at junctions.
   const lanes = [];
   for (const { p, w } of roads)
@@ -188,20 +224,51 @@ export function makeCampus(scene, collision) {
       [-52, -84],
     ],
     [
-      [151, -141],
-      [143, -113],
+      [173, -173],
+      [182, -209],
+    ],
+    [
+      [169, -173],
+      [153, -178],
+      [163, -213],
+    ],
+    [
+      [296, -134],
+      [323, -138],
+      [335, -165],
+    ],
+    [
+      [177, -114],
+      [198, -112],
+      [204, -108],
+    ],
+    [
+      [-335, 204],
+      [-305, 204],
+    ],
+    [
+      [-335, 218],
+      [-335, 232],
+    ],
+    [
+      [209, 270],
+      [193, 252],
+      [181, 245],
+    ],
+    [
+      [112, -55],
       [126, -51],
     ],
     [
-      [-117, -93],
-      [-118, -80],
+      [-111, -121],
+      [-115, -101],
     ],
     [
       [145, -236],
       [141, -221],
     ],
     [
-      [220, -226],
+      [234, -225],
       [214, -200],
     ],
     [
@@ -217,7 +284,7 @@ export function makeCampus(scene, collision) {
       [585, -95],
     ],
     [
-      [-287, -428],
+      [-311, -462],
       [-282, -418],
     ],
     [
@@ -234,8 +301,8 @@ export function makeCampus(scene, collision) {
       [-597, -165],
     ],
     [
-      [-622, -16],
-      [-606, -4],
+      [-630, -42],
+      [-620, -53],
     ],
     [
       [-364, 280],
@@ -246,12 +313,6 @@ export function makeCampus(scene, collision) {
       [-360, 239],
       [-331, 232],
       [-305, 232],
-    ],
-    [
-      [83, 314],
-      [83, 329],
-      [119, 360],
-      [153, 381],
     ],
     [
       [-250, 496],
@@ -278,11 +339,9 @@ export function makeCampus(scene, collision) {
       reserve((x + u) / 2, (z + v) / 2, 4, Math.hypot(x - u, z - v), Math.atan2(x - u, z - v));
     }
   }
-  for (const { p, w } of roads) line(p, '#e6d5af', w + 4);
+  for (const { p, w } of roads) line(p, '#c1a17e', w + 4);
   for (const { p, w } of roads) line(p, w > 3 ? '#898b82' : '#cba77d', w);
-  c.setLineDash([4, 6]);
-  for (const { p, w } of roads) if (w >= 7) line(p, '#fff5d6', 0.55);
-  c.setLineDash([]);
+
   function shadow(x, z, r) {
     const g = c.createRadialGradient(x, z, 0, x, z, r);
     g.addColorStop(0, '#25331888');
@@ -306,47 +365,85 @@ export function makeCampus(scene, collision) {
           ['#376749', '#518454', '#669451'],
           ['#618c42', '#8aa944', '#abbe51'],
         ]);
-    put('crown', x, h * 0.67, z, w, h * 0.57, w, colors[0], rand() * 6, rand());
+    const turn = rand() * 6;
     for (let j = 0; j < 3; j++) {
-      const a = j * 2.094 + rand() * 0.8;
-      put(
-        'tree',
-        x + w * 0.22 * cos(a),
-        h * (0.68 + rand() * 0.23),
-        z + w * 0.22 * sin(a),
-        w * 0.79,
-        h * 0.52,
-        w * 0.77,
-        colors[j === 2 ? 2 : 1],
-        a,
-        rand(),
-      );
-    }
-  }
-  function palm(x, z, s = 1) {
-    const h = s * (8 + rand() * 2);
-    cyl(x, h / 2, z, 0.43, h, 0.43, '#998268');
-    for (let i = 0; i < 10; i++) {
-      const a = i * 2.4,
-        t = i % 2 ? 0.38 : -0.32;
-      put(
-        'tree',
-        x + sin(a) * 1.45 * s,
-        h + t * 1.5,
-        z + cos(a) * 1.45 * s,
-        1.3 * s,
-        0.55,
-        4.3 * s,
-        i % 2 ? '#618933' : '#315c38',
+      const a = turn + 2.094 * j;
+      cyl(
+        x + sin(a) * w * 0.106,
+        h * 0.479,
+        z + cos(a) * w * 0.106,
+        0.21 * s,
+        h * 0.36,
+        0.23 * s,
+        '#624631',
         a,
         0,
-        -t,
+        0.61,
       );
+      const u = x + sin(a) * w * 0.208,
+        v = z + cos(a) * w * 0.208;
+      put('leaves', u, h * (0.68 + 0.045 * j), v, w * 1.07, h * 0.86, 1, colors[j], a, 0, 0.25);
+      put('leaves', u, h * (0.72 + 0.036 * j), v, w * 1.05, h * 0.88, 1, colors[j], a + 1.5, 0, -0.68);
+    }
+    put('leaves', x, h * 0.8, z, w * 1.12, w * 0.97, 1, colors[1], turn, 0, -1.01);
+  }
+  function palm(x, z, s = 1) {
+    const h = s * (7.5 + rand() * 2.4);
+    cyl(x, h / 2, z, 0.37 * s, h, 0.37 * s, '#8b7050');
+    for (let i = 0; i < 24; i++) cyl(x, (h * (i + 0.5)) / 24, z, 0.405 * s, 0.048, 0.405 * s, '#66503d');
+    put('smooth', x, h, z, 0.95 * s, 1.36 * s, 0.95 * s, '#766238');
+    for (let i = 0; i < 15; i++) {
+      const a = i * 2.4,
+        reach = s * (3.3 + rand() * 0.8),
+        rise = (i % 3) * 0.52 + 0.84;
+      const point = (u) => h + s * (rise * 1.9 * u - 3.07 * u * u);
+      const color = ['#426125', '#648736', '#83a33d'][i % 3];
+      for (let j = 0; j < 6; j++) {
+        const u = (j + 0.5) / 6,
+          dy = point((j + 1) / 6) - point(j / 6),
+          len = Math.hypot(reach / 6, dy);
+        const X = x + sin(a) * reach * u,
+          Z = z + cos(a) * reach * u;
+        const tilt = -Math.atan2(dy, reach / 6),
+          width = 0.97 * s * Math.sin(u * 2.98);
+        box(X, point(u), Z, 0.087 * s, 0.065 * s, len * 1.14, '#878043', a, 0, tilt);
+        for (const dir of [-1, 1]) {
+          put(
+            'tree',
+            X + dir * width * 0.21 * cos(a),
+            point(u) - width * 0.14,
+            Z - dir * width * 0.21 * sin(a),
+            width * 0.83,
+            0.12,
+            len * 1.67,
+            color,
+            a + 0.21 * dir,
+            -dir * 0.5,
+            tilt,
+          );
+        }
+      }
     }
   }
   function shrub(x, z, w, d, color = '#558440') {
     box(x, 0.58, z, w, 1.08, d, color);
-    box(x, 1.14, z, w + 0.04, 0.16, d + 0.04, '#8aa943');
+    const n = Math.ceil(Math.max(w, d) / 0.63);
+    for (let j = 0; j < n; j++) {
+      const u = (j + 0.5) / n - 0.5;
+      put(
+        'leaves',
+        x + (w > d ? u * w : 0),
+        1.03,
+        z + (w > d ? 0 : u * d),
+        2,
+        1.65,
+        1,
+        j % 2 ? '#659139' : '#57832d',
+        j * 2.4,
+        0,
+        -0.72,
+      );
+    }
   }
   function car(x, z, a) {
     box(x, 0.68, z, 1.92, 0.91, 4.34, choose(['#fcf6ed', '#c2493a', '#3b667b', '#f0c36a', '#ece7da']), a);
@@ -374,15 +471,19 @@ export function makeCampus(scene, collision) {
   for (const p of places) {
     const { x, z, a, w, d, id } = p;
     const extra =
-      id === 'auditorium'
-        ? 42
-        : id === 'library'
-          ? 40
-          : id === 'gate1' || id === 'gate2'
-            ? 4
-            : id === 'ground'
-              ? 0
-              : 17;
+      id === 'admin'
+        ? 39
+        : id === 'auditorium'
+          ? 42
+          : id === 'library'
+            ? 40
+            : id === 'gate1' || id === 'gate2'
+              ? 4
+              : id === 'ground'
+                ? 0
+                : 17;
+    if (['babu', 'vidya', 'ambedkar'].includes(id)) reserve(x - 9 * sin(a), z - 9 * cos(a), w + 2, 31, a);
+    if (id === 'pothana') reserve(x - 14, z - 23, 20, 31, a);
     reserve(x + (sin(a) * extra) / 2, z + (cos(a) * extra) / 2, w + 6, d + extra + 6, a);
     frame(x, z, a);
     c.save();
@@ -412,6 +513,9 @@ export function makeCampus(scene, collision) {
       cyl,
       sign,
       c,
+      block: (u, v, width, depth, b) =>
+        collision.box(x + u * cos(a) + v * sin(a), z + v * cos(a) - u * sin(a), width, depth, a + b),
+      tree: scenery(tree),
       palm: scenery(palm),
       shrub: scenery(shrub),
       lamp: scenery(lamp),
@@ -424,7 +528,9 @@ export function makeCampus(scene, collision) {
   }
   frame();
   // Retain other campus footprints as quieter context behind the landmarks.
-  for (const polygon of plan.buildings) {
+  for (const [index, polygon] of plan.buildings.entries()) {
+    // Roof overhangs and annexes already modelled as part of the mess and Informatics.
+    if ([48, 49, 57].includes(index)) continue;
     const xs = polygon.map((p) => p[0]),
       zs = polygon.map((p) => p[1]);
     const w = Math.max(...xs) - Math.min(...xs),
@@ -504,7 +610,13 @@ export function makeCampus(scene, collision) {
         }
         const poleX = X + cos(a) * (w / 2 + 0.9),
           poleZ = Z - sin(a) * (w / 2 + 0.9);
-        if (w > 4 && l % 40 < 16 && !lanes.some((test) => test(poleX, poleZ, 0.55))) lamp(poleX, poleZ);
+        if (
+          w > 4 &&
+          Math.hypot(X + 300, Z + 333) > 40 &&
+          l % 40 < 16 &&
+          !lanes.some((test) => test(poleX, poleZ, 0.55))
+        )
+          lamp(poleX, poleZ);
         if (rand() < 0.09 && w > 5) {
           const gate = places.some((p) => p.category === 'Entrance' && Math.hypot(X - p.x, Z - p.z) < 32);
           const cx = X - cos(a) * (w / 2 + 1.45),
@@ -521,7 +633,7 @@ export function makeCampus(scene, collision) {
     }
   // Frame the front of each building without blocking the comparison view.
   for (const { x, z, a, d, w, id } of places) {
-    if (id === 'ground') continue;
+    if (['ground', 'rocks', 'statue', 'mast', 'garden', 'stop'].includes(id)) continue;
     reserve(x + sin(a) * (d / 2 + 24), z + cos(a) * (d / 2 + 24), 18, 48, a);
     for (const side of [-1, 1])
       for (let i = 0; i < 5; i++) {
@@ -567,9 +679,16 @@ export function makeCampus(scene, collision) {
       'uniform sampler2D fineGrain;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
-        '#include <map_fragment>\n diffuseColor.rgb *= 0.88 + 0.24 * texture2D(fineGrain, vMapUv*325.0).r;',
+        '#include <map_fragment>\n diffuseColor.rgb *= 0.65 + 0.47 * texture2D(fineGrain, vMapUv*680.0).r + .15 * texture2D(fineGrain,vMapUv*18.).r + .1 * texture2D(fineGrain,vMapUv*147.).r;',
       );
   };
+  const glass = glazing(grainMap),
+    foliage = canopy(rand),
+    rockMat = new T.MeshLambertMaterial(),
+    smoothMat = new T.MeshPhongMaterial({ shininess: 32, specular: '#655544' });
+  finish(material, grainMap);
+  finish(rockMat, grainMap, true);
+  asphalt(scene, roads, grainMap, box);
   const land = new T.Mesh(new T.PlaneGeometry(span, span), groundMaterial);
   land.rotation.x = -pi / 2;
   land.position.z = -160;
@@ -583,7 +702,11 @@ export function makeCampus(scene, collision) {
   horizon.position.y = -2;
   scene.add(horizon);
   for (const { shape, owner, ms, colors } of batches.values()) {
-    const mesh = new T.InstancedMesh(shapes[shape], material, ms.length / 16);
+    const mesh = new T.InstancedMesh(
+      shapes[shape],
+      { glass, leaves: foliage, rock: rockMat, smooth: smoothMat }[shape] ?? material,
+      ms.length / 16,
+    );
     for (let i = 0; i < mesh.count; i++) {
       mesh.setMatrixAt(i, temp.fromArray(ms, i * 16));
       mesh.setColorAt(i, col.fromArray(colors, i * 3));
@@ -593,8 +716,10 @@ export function makeCampus(scene, collision) {
   }
   return {
     ground,
+    grainMap,
     span,
     outlines,
+    roads,
     selectable,
     isolate(place) {
       for (const item of objects) item.mesh.visible = !place || place === item.place;

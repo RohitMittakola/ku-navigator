@@ -3,6 +3,44 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const { pathToFileURL } = require('node:url');
 const { join } = require('node:path');
+const { buildSync } = require('esbuild');
+async function checkRoads(page) {
+  const scene = buildSync({
+    stdin: {
+      contents: "export {makeCampus} from './model.js'; export {makeCollision} from './travel.js';",
+      resolveDir: __dirname,
+    },
+    bundle: true,
+    write: false,
+    globalName: 'roadTests',
+    format: 'iife',
+  });
+  await page.addScriptTag({ content: scene.outputFiles[0].text });
+  const blocked = await page.evaluate(() => {
+    const collision = roadTests.makeCollision();
+    const { roads } = roadTests.makeCampus({ add() {} }, collision);
+    const hits = [];
+    for (const [index, { p }] of roads.entries()) {
+      for (let j = 1; j < p.length; j++) {
+        const [x, z] = p[j - 1],
+          [u, v] = p[j],
+          samples = Math.ceil(Math.hypot(x - u, z - v) * 2);
+        for (let i = 0; i < samples; i++) {
+          const X = x + (i * (u - x)) / samples,
+            Z = z + (i * (v - z)) / samples;
+          // External streets extend beyond the limits of Walk mode.
+          if (Math.abs(X - 40) > 1020 || Math.abs(Z + 185) > 760) continue;
+          if (!collision.clear(X, Z)) {
+            hits.push({ index, x: X, z: Z });
+            break;
+          }
+        }
+      }
+    }
+    return hits;
+  });
+  assert.deepEqual(blocked, [], 'The centre of each drive should be walkable');
+}
 const url = pathToFileURL(join(__dirname, 'index.html')).href;
 (async () => {
   const browser = await chromium.launch({
@@ -14,6 +52,9 @@ const url = pathToFileURL(join(__dirname, 'index.html')).href;
   async function page(options) {
     const p = await browser.newPage({ reducedMotion: 'reduce', offline: true, ...options });
     p.on('pageerror', (e) => errors.push(e));
+    p.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
     await p.goto(url);
     await p.waitForSelector('#loading', { state: 'detached' });
     return p;
@@ -26,8 +67,11 @@ const url = pathToFileURL(join(__dirname, 'index.html')).href;
     const click = (s) => p.locator(s).click();
     const mode = (id) => click('button[data-view="' + id + '"]');
     const names = new Set();
+    const count = Number((await p.textContent('#counter')).split('/')[1]);
+    assert(count >= 38);
+    await checkRoads(p);
     await click('#solo');
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < count; i++) {
       names.add(await p.textContent('h1'));
       const start = await compass(p);
       // One viewport height of horizontal drag gives a full turn.
@@ -40,7 +84,7 @@ const url = pathToFileURL(join(__dirname, 'index.html')).href;
       assert(Math.abs(Math.cos((await compass(p)) - start) - 1) < 0.001);
       await click('#next');
     }
-    assert.equal(names.size, 26);
+    assert.equal(names.size, count);
     await click('#solo');
     await mode('walk');
     const initial = await mini(p);
@@ -50,6 +94,41 @@ const url = pathToFileURL(join(__dirname, 'index.html')).href;
     assert((await mini(p)) !== initial, 'The walker should change position');
     await click('#restart');
     assert((await mini(p)) === initial, 'Reset should return to the start');
+    for (const query of [
+      'phule',
+      'Common Mess',
+      'Informatics',
+      'Bus Stop',
+      'KU Canteen',
+      'statue',
+      'Vidyaranya',
+      'Pothana',
+    ]) {
+      await p.fill('#search', query);
+      await p.keyboard.press('Enter');
+      const name = await p.textContent('h1');
+      assert(name.toLowerCase().includes(query.toLowerCase()), query + ' should select the named place');
+      assert((await p.textContent('#nearby')).includes(name));
+      if (query === 'Informatics') {
+        assert((await p.textContent('#bearing')).includes('195°'));
+        await p.fill('#search', 'Informatics Bus Stop');
+        await click('#results .guide');
+        assert((await p.textContent('#turnTo small')).startsWith('N'));
+        await click('#turnTo');
+        assert(Math.abs(Math.sin(await compass(p))) < 0.4);
+        await click('#endGuide');
+      }
+      if (query === 'phule') {
+        const start = await mini(p);
+        await p.keyboard.down('w');
+        await p.waitForTimeout(700);
+        await p.keyboard.up('w');
+        assert.notEqual(await mini(p), start);
+        await mode('orbit');
+        assert.equal(await p.textContent('h1'), name);
+        await mode('walk');
+      }
+    }
     await p.fill('#search', 'Main Gate');
     await p.keyboard.press('Enter');
     await click('#speed');
@@ -87,7 +166,9 @@ const url = pathToFileURL(join(__dirname, 'index.html')).href;
     await touch('touchEnd', []);
     assert((await mini(phone)) !== before, 'The touch joystick should move the walker');
     assert.deepEqual(errors, []);
-    console.log('All 26 full turns, walking, flight, map switching and mobile gestures passed offline.');
+    console.log(
+      'All ' + count + ' full turns, walking, flight, map switching and mobile gestures passed offline.',
+    );
   } finally {
     await browser.close();
   }

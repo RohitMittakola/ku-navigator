@@ -73,7 +73,11 @@
 <section id="travel" hidden>
   <div id="locator" class="panel">
     <canvas id="mini" width="360" height="240" aria-label="Local map with heading"></canvas>
-    <div id="nearby"></div>
+    <div id="bearing"></div><div id="nearby"></div>
+  </div>
+  <div class="panel" id="direction" hidden>
+    <button id="turnTo" title="Face this destination"><span id="needle">↑</span><span><strong></strong><small></small></span></button>
+    <button id="endGuide" data-icon="close" aria-label="Stop showing direction"></button>
   </div>
   <div id="joystick" aria-label="Drag to move" role="group">
     <i data-icon="up"></i><i data-icon="forward"></i><i data-icon="down"></i><i data-icon="back"></i>

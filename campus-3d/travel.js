@@ -142,7 +142,39 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   const keys = new Set();
   const mini = $('#mini').getContext('2d');
   const hint = $('#nearby');
-  let lastLabel = '';
+  let target = null;
+  // Bearings point to the approach rather than through the centre of the building.
+  const guide = $('#direction');
+  const needle = $('#needle');
+  const range = $('#turnTo small');
+  const directionAngle = () => Math.atan2(target.x - pos.x, pos.z - target.z);
+  $('#turnTo').onclick = () => {
+    if (!target) return;
+    stop();
+    yaw = -directionAngle();
+    pitch = 0.02;
+    draw();
+  };
+  function pointTo(p) {
+    const distance = p
+      ? ({ phule: 41, newgirls: 29, ground: 0, rocks: 21, garden: 9, statue: 5, mast: 4 }[p.id] ??
+        p.d / 2 + 7)
+      : 0;
+    target = p ? { x: p.x + distance * sin(p.a), z: p.z + distance * cos(p.a) } : null;
+    guide.hidden = !p;
+    if (p) {
+      $('#turnTo strong').textContent = p.name;
+      draw();
+    }
+  }
+  $('#endGuide').onclick = () => {
+    pointTo(null);
+    draw();
+  };
+  let lastLabel = '',
+    startPlace = null,
+    origin = new T.Vector3();
+  const atStart = () => startPlace && hypot(pos.x - origin.x, pos.z - origin.z) < 8;
   function locator() {
     const size = mode === 'fly' ? Math.max(230, pos.y * 2.4) : 175;
     const scale = 360 / size;
@@ -154,7 +186,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     mini.translate(-pos.x, -pos.z);
     const span = campus.span;
     mini.drawImage(campus.ground, -span / 2, -span / 2 - 160, span, span);
-    const place = nearest(pos);
+    const place = atStart() ? startPlace : nearest(pos);
     for (const p of places) {
       mini.save();
       mini.translate(p.x, p.z);
@@ -162,11 +194,54 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       mini.fillStyle = p === place ? '#176755' : '#fff9df';
       mini.strokeStyle = '#617362';
       mini.lineWidth = 0.8;
-      if (p.id !== 'ground') {
+      if (['phule', 'newgirls'].includes(p.id)) {
+        mini.scale(p.w / 83, p.w / 83);
+        for (let i = 0; i < 4; i++) {
+          mini.save();
+          mini.translate(20.9, 20.9);
+          mini.rotate(PI / 4);
+          mini.beginPath();
+          mini.rect(-14.8, -14.8, 29.6, 29.6);
+          mini.rect(-6.6, -6.6, 13.2, 13.2);
+          mini.fill('evenodd');
+          mini.stroke();
+          mini.restore();
+          mini.fillRect(-6, 12, 12, 14);
+          mini.rotate(PI / 2);
+        }
+        mini.fillRect(-5.5, 25, 11, 9);
+      } else if (p.id === 'rocks' || p.id === 'garden') {
+        mini.strokeStyle = '#596d44';
+        mini.strokeRect(-p.w / 2, -p.d / 2, p.w, p.d);
+      } else if (p.id !== 'ground') {
         mini.fillRect(-p.w / 2, -p.d / 2, p.w, p.d);
         mini.strokeRect(-p.w / 2, -p.d / 2, p.w, p.d);
+        if (p.id === 'pothana') mini.fillRect(-24, -33, 12, 27);
+      }
+      if (!['ground', 'garden', 'rocks', 'mast', 'statue'].includes(p.id)) {
+        mini.fillStyle = '#d77b22';
+        mini.fillRect(-2.4, p.d / 2 - 1.1, 4.8, 2.2);
       }
       mini.restore();
+    }
+    if (target) {
+      const angle = directionAngle();
+      const meters = Math.round(hypot(target.x - pos.x, target.z - pos.z));
+      needle.style.transform = 'rotate(' + (angle + yaw) + 'rad)';
+      const cardinal = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(Math.round((angle * 4) / PI) + 8) % 8];
+      range.textContent = meters < 4 ? 'At destination' : cardinal + ' · ' + meters + ' m straight line';
+      mini.beginPath();
+      mini.moveTo(pos.x, pos.z);
+      mini.lineTo(target.x, target.z);
+      mini.setLineDash([3, 2]);
+      mini.lineWidth = 1.6;
+      mini.strokeStyle = '#b74928';
+      mini.stroke();
+      mini.setLineDash([]);
+      mini.beginPath();
+      mini.arc(target.x, target.z, 3.4, 0, 2 * PI);
+      mini.fillStyle = '#b74928';
+      mini.fill();
     }
     if (goal.visible) {
       mini.strokeStyle = '#1d5b47';
@@ -198,6 +273,9 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     mini.fillStyle = '#175dc6';
     mini.fill();
     mini.restore();
+    const degrees = ((Math.round((-yaw * 180) / PI) % 360) + 360) % 360;
+    $('#bearing').textContent =
+      ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(degrees / 45) % 8] + ' · ' + degrees + '°';
     const label = mode === 'fly' ? Math.round(pos.y) + ' m high' : 'Near ' + place.name;
     if (label !== lastLabel) {
       hint.textContent = label;
@@ -237,16 +315,40 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   function start(next, place, from) {
     stop();
     switchSpeed(false);
+    pointTo(null);
     const flying = next === 'fly';
     if (place) {
       yaw = place.a;
-      const lateral = { admin: 9, guest: -6, canteen: 3 }[place.id] ?? 0;
+      const lateral =
+        { admin: 11, guest: -6, canteen: 3, statue: 2, stop: 2, mess: -4, vidya: -3, ambedkar: 1 }[
+          place.id
+        ] ?? 0;
       const ground = place.id === 'ground';
       const distance = ground
         ? 0
         : place.d / 2 +
-          ({ library: 32, auditorium: 37, canteen: 33, gate1: 23, gate2: 23, admin: 34 }[place.id] ??
-            Math.min(26, place.w * 0.55 + 4));
+          ({
+            library: 32,
+            auditorium: 37,
+            vidya: 26,
+            babu: 17,
+            ambedkar: 17,
+            phule: 12,
+            canteen: 19,
+            mess: 17,
+            garden: 2,
+            rocks: -2,
+            stop: 11,
+            statue: 10,
+            mast: 35,
+            gate1: 23,
+            gate2: 23,
+            admin: 34,
+            pothana: 20,
+            padmakshi: 19,
+            vivekananda: 19,
+            newgirls: 8,
+          }[place.id] ?? Math.min(26, place.w * 0.55 + 4));
       pos.set(
         place.x + sin(yaw) * distance + cos(yaw) * lateral,
         eye,
@@ -254,7 +356,19 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       );
       yaw += Math.atan2(lateral, distance);
       if (ground) yaw += PI / 2;
-      pitch = ground ? 0.065 : 0.135;
+      pitch = ground
+        ? 0.065
+        : ({
+            phule: 0.175,
+            newgirls: 0.23,
+            rocks: 0.24,
+            garden: -0.045,
+            mast: 0.31,
+            stop: 0.05,
+            canteen: 0.042,
+            mess: 0.09,
+            admin: 0.075,
+          }[place.id] ?? 0.135);
       if (flying) {
         pos.y = ground ? 50 : place.h + 32;
         pos.x += sin(yaw) * 24;
@@ -273,6 +387,10 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     if (!flying) {
       const [x, z] = collision.landing(pos.x, pos.z);
       pos.set(x, eye, z);
+    }
+    if (place || from) {
+      startPlace = place;
+      origin.copy(pos);
     }
     mode = next;
     message();
@@ -450,16 +568,21 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   $('#speed').onclick = () => switchSpeed(!fast);
   return {
     start,
+    pointTo,
     stop,
     resize,
     draw,
     exit() {
+      pointTo(null);
       stop();
       mode = '';
     },
     north() {
       yaw = 0;
       draw();
+    },
+    get atStart() {
+      return !!atStart();
     },
     get position() {
       return pos;

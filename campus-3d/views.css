@@ -129,6 +129,18 @@
   border-radius: 11px;
   cursor: default;
 }
+#bearing {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 7px;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+  background: #163e36ed;
+  color: white;
+}
 #nearby {
   padding: 6px 2px 3px;
   font-size: 12px;
@@ -518,5 +530,95 @@
     display: flex;
     bottom: 28px;
     right: 66px;
+  }
+}
+.resultPair {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#results .resultPair button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+#results .resultPair .guide {
+  width: auto;
+  flex: none;
+  font-size: 12px;
+  padding: 9px;
+  color: #19584a;
+  background: #e5f2e7;
+  border-radius: 10px;
+}
+#direction {
+  top: 106px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  max-width: min(395px, 50vw);
+}
+#turnTo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 8px;
+  text-align: left;
+  font-size: 13px;
+  min-width: 0;
+}
+#turnTo small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 3px;
+}
+#needle {
+  flex: none;
+  color: #184c39;
+  font-size: 24px;
+  line-height: 28px;
+  text-align: center;
+  width: 28px;
+  height: 28px;
+  background: #dfefdb;
+  border-radius: 50%;
+}
+#endGuide {
+  flex: none;
+  padding: 8px;
+}
+@media (max-width: 770px) {
+  #direction {
+    top: 132px;
+    left: 142px;
+    right: 62px;
+    transform: none;
+    max-width: none;
+  }
+  #turnTo {
+    padding: 3px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  #turnTo small {
+    font-size: 10px;
+  }
+  #needle {
+    font-size: 19px;
+    line-height: 21px;
+    width: 21px;
+    height: 21px;
+  }
+  #endGuide {
+    padding: 3px;
+  }
+}
+@media (max-height: 555px) {
+  #direction {
+    left: 12px;
+    top: 83px;
+    transform: none;
   }
 }

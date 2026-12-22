@@ -1,3 +1,4 @@
+import { skyLight } from './surfaces.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeCollision, makeTravel, nearest } from './travel.js';
@@ -94,7 +95,7 @@ function showDialog(title, body) {
 $('#brand').onclick = $('#info').onclick = () =>
   showDialog(
     'KU Navigator',
-    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. Reset returns to that starting point.</p><em>Design preview only. Building heights, gardens and some positions are estimates. This map is not intended for wayfinding.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). Reference photos from the KU Navigator project.</p>',
+    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. In Walk, choose Direction beside a search result to keep walking from your current spot. The arrow points straight at the destination. Tap it to turn. It does not plan a route around walls. Reset returns to that starting point.</p><em>Design preview only. Building heights, gardens and some positions are estimates. This map is not intended for wayfinding.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). References include KU Navigator photos and Google Maps satellite and place views. Estimated details are described on the place cards.</p>',
   );
 $('#close').onclick = () => $('dialog').close();
 $('#details').onclick = $('#photo').onclick = () => {
@@ -107,8 +108,17 @@ $('#details').onclick = $('#photo').onclick = () => {
       '</b></p><p>' +
       p.note +
       '</p><em>' +
-      (p.approx ? 'Approximate position' : 'Based on OpenStreetMap location') +
-      ' · Estimated scale and landscaping</em>',
+      (p.reference
+        ? 'Approximate location from satellite view'
+        : p.approx
+          ? 'Approximate position'
+          : 'Based on OpenStreetMap location') +
+      ' · Estimated scale and landscaping</em>' +
+      (p.mapsName
+        ? '<p><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' +
+          encodeURIComponent(p.mapsName + ', Kakatiya University, Hanamkonda') +
+          '">Check the named place on Google Maps ↗</a></p>'
+        : ''),
   );
 };
 function card() {
@@ -146,6 +156,12 @@ function directory() {
       (filter === 'All' || p.category === filter) &&
       q.every((s) => [p.name, p.keywords, p.category].join(' ').toLowerCase().includes(s)),
   );
+  // Prefer the requested place over a nearby landmark which mentions it.
+  matches.sort(
+    (a, b) =>
+      Number(q.every((word) => b.name.toLowerCase().includes(word))) -
+      Number(q.every((word) => a.name.toLowerCase().includes(word))),
+  );
   $('#filters').replaceChildren();
   for (const key of ['All', ...Object.keys(categories)]) {
     const tag = document.createElement('button');
@@ -173,7 +189,21 @@ function directory() {
       '</small></span>' +
       icon('forward', 17);
     row.onclick = () => select(p);
-    $('#results').append(row);
+    if (view === 'walk') {
+      const pair = document.createElement('div');
+      pair.className = 'resultPair';
+      const guide = document.createElement('button');
+      guide.className = 'guide';
+      guide.textContent = 'Direction';
+      guide.setAttribute('aria-label', 'Show direction to ' + p.name);
+      guide.onclick = () => {
+        $('#search').value = '';
+        dismiss();
+        travel.pointTo(p);
+      };
+      pair.append(row, guide);
+      $('#results').append(pair);
+    } else $('#results').append(row);
   }
   if (!matches.length) $('#results').textContent = 'No matches. Try a different name or category.';
   $('#results').scrollTop = 0;
@@ -226,8 +256,11 @@ try {
 $('#map').prepend(canvas);
 scene.background = new T.Color('#dce8d7');
 scene.fog = new T.FogExp2('#e2eddc', 0.0018);
-scene.add(new T.HemisphereLight('#fffaff', '#f6d9bd', 1.82));
-const sun = new T.DirectionalLight('#fff2dc', 2.04);
+scene.add(new T.HemisphereLight('#edf3ff', '#dfd0b3', 1.42));
+const bounce = new T.DirectionalLight('#e0efff', 0.92);
+bounce.position.set(0.55, 0.55, -1);
+scene.add(bounce);
+const sun = new T.DirectionalLight('#fff2dd', 2.46);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.00018;
@@ -331,7 +364,7 @@ function paint(active, yaw, center = active.position, d = 75) {
     shadowCenter.copy(center);
     lastSize = size;
     sun.target.position.copy(shadowCenter);
-    sun.position.copy(shadowCenter).addScaledVector(vec.set(-0.62, 1, 0.6), size * 1.5);
+    sun.position.copy(shadowCenter).addScaledVector(vec.set(-0.96, 1, 0.46), size * 1.5);
     const cam = sun.shadow.camera;
     Object.assign(cam, { left: -size, right: size, top: size, bottom: -size, near: 0.5, far: 4 * size });
     cam.updateProjectionMatrix();
@@ -436,9 +469,12 @@ function focusPlace(p, instant = false) {
         114,
         (p.w * 1.88) / aspect,
         p.d * 1.56,
+        p.id === 'phule' ? 167 : 0,
         p.id === 'library' ? 152 : 0,
         p.id === 'auditorium' ? 150 : 0,
-      ) * (small() ? 1.12 : 1);
+      ) *
+      (Math.max(p.w, p.d, p.h) < 15 ? 0.3 : 1) *
+      (small() ? 1.12 : 1);
   move(
     {
       x: p.x,
@@ -484,7 +520,7 @@ function changeView(next) {
   closeup = false;
   if (next === 'orbit') {
     selected =
-      roaming ||
+      (roaming && !travel.atStart) ||
       (view === 'map' && state().d < 800 && Math.hypot(focus.x - origin.x, focus.z - origin.z) > 10)
         ? nearest(origin)
         : focus;
@@ -493,7 +529,7 @@ function changeView(next) {
   } else if (next === 'map') {
     setView('map');
     if (roaming) {
-      selected = nearest(origin);
+      if (!travel.atStart) selected = nearest(origin);
       card();
       move({ x: origin.x, y: 0, z: origin.z, d: Math.max(155, origin.y * 2), a: yaw, tilt: 0.84 }, true);
     } else move({ tilt: 0.84, y: 0, d: Math.max(152, state().d) });
@@ -623,7 +659,7 @@ const travel = makeTravel(canvas, collision, campus, paint, dismiss, scene);
 const skyGeo = new T.SphereGeometry(1400, 40, 48);
 const colors = [];
 const haze = new T.Color('#e2eddc'),
-  skyBlue = new T.Color('#68b8ee');
+  skyBlue = new T.Color('#5298d3');
 for (let i = 0; i < skyGeo.attributes.position.count; i++) {
   const y = skyGeo.attributes.position.getY(i) / 1400;
   colors.push(
@@ -638,6 +674,7 @@ const sky = new T.Mesh(
   skyGeo,
   new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }),
 );
+skyLight(sky.material, campus.grainMap);
 sky.renderOrder = -1;
 scene.add(sky);
 resize();
@@ -645,6 +682,8 @@ camera.position.set(-75, 90, -250);
 controls.target.set(-139, 0, -366);
 controls.update();
 ready = true;
-setView('orbit');
+const [modeId, placeId] = location.hash.slice(1).split('/');
+selected = places.find((p) => p.id === placeId) ?? selected;
+setView(modeId === 'walk' ? 'walk' : 'orbit');
 focusPlace(selected, true);
 $('#loading').remove();

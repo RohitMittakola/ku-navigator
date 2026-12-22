@@ -1,3 +1,6 @@
+import { residence } from './residences.js';
+import { dining, shelter } from './dining.js';
+import { monument, highMast, adminLawn, garden as beds, outcrop } from './grounds.js';
 const pi = Math.PI;
 const cream = '#fff0cd',
   stone = '#ece1cc',
@@ -7,12 +10,12 @@ const cream = '#fff0cd',
 const paints = {
   library: ['#fff0ba', '#e9a195'],
   auditorium: ['#ffe38c', blue],
-  mca: ['#fff6df', '#d7b291'],
+  mca: ['#f4f2e7', '#ddc9b9'],
   pharmacy: ['#fce8b1', '#a8b1bb'],
   botany: ['#fff7df', '#e48069'],
   commerce: ['#f4d18a', '#795840'],
   engineering: ['#fff7e5', '#b24548'],
-  admin: ['#eceddb', '#397499'],
+  admin: ['#f6f7ed', '#dfddd5'],
   guest: ['#f9efdf', '#d79085'],
   health: ['#bc6b4d', '#fff6e9'],
   sdlce: ['#f7f1e1', '#eebf61'],
@@ -74,7 +77,17 @@ export function landmark(p, tools) {
       for (let j = 0; j < length - 6; j += 8) palm(s * 8, front + 5 + j, 0.98);
       shrub(s * 5.5, front + length / 2 + 1, 1, length - 3);
       for (let j = 4; j < length - 2; j += 2) {
-        put('crown', s * 5.5, 1.36, front + j, 1.18, 0.65, 1.1, j % 4 ? '#f17459' : '#ffe6a2');
+        for (let k = 0; k < 22; k++)
+          put(
+            'tree',
+            s * 5.5 + Math.cos(k * 3.4) * 0.34,
+            1.35 + 0.13 * Math.sin(k),
+            front + j + Math.sin(k * 2.6) * 0.78,
+            0.18,
+            0.2,
+            0.2,
+            j % 4 ? '#f35e48' : '#ffdf72',
+          );
       }
       lamp(s * 6.6, front + length - 1.5);
       if (w > 34) shrub(s * (side - 1), front + length / 2, 1.6, length - 2);
@@ -149,35 +162,15 @@ export function landmark(p, tools) {
     for (const x of [9, 17]) box(x, 2.68, 1, 0.26, 5.35, 0.25, stone);
     return;
   }
-  paving(0, 0, w + 5, d + 5, '#d7bf98');
-  if (id === 'canteen') {
-    paving(0, 9, 36, 34, '#dfc69d');
-    box(0, 2.6, -3, w, 5, 10, '#f5d290');
-    for (let j = -12; j <= 12; j += 6) {
-      box(j, 2.25, 2.1, 5, 2.75, 0.18, '#384b46');
-      box(j, 1.1, 2.7, 5, 0.19, 1.3, cream);
-      column(j, 10, 4.8, 0.45, '#396f68');
-    }
-    for (const s of [-1, 1]) box(0, 5.98, 1 + s * 5, 33, 0.53, 10.8, '#bb5435', 0, 0, s * 0.18);
-    for (let j = -16; j <= 16; j += 0.8)
-      for (const s of [-1, 1]) box(j, 6.25, 1 + s * 5, 0.13, 0.12, 10.8, '#e58250', 0, 0, s * 0.18);
-    sign('UNIVERSITY CANTEEN', 4.92, 11.4, 14, 1.36, '#14594d');
-    for (let j = -12; j <= 12; j += 6)
-      for (const z of [7, 15, 21]) {
-        cyl(j, 0.64, z, 0.32, 1.28, 0.32, dark);
-        cyl(j, 1.28, z, 2.8, 0.19, 2.8, cream);
-        for (const s of [-1, 1]) box(j + s * 1.74, 0.54, z, 0.65, 1.08, 2.4, '#9b5434');
-        if (z > 7) {
-          cyl(j, 1.9, z, 0.12, 3.8, 0.12, stone);
-          put('cone', j, 3.9, z, 4.8, 1.1, 4.8, j % 12 ? '#da6b37' : '#30857a');
-        }
-      }
-    for (const s of [-1, 1]) {
-      shrub(s * 17, 14, 1, 20);
-      palm(s * 16, 19);
-    }
-    return;
-  }
+  if (!['rocks', 'mast', 'statue', 'garden', 'phule', 'newgirls'].includes(id))
+    paving(0, 0, w + 5, d + 5, '#d7bf98');
+  if (p.category === 'Residence') return residence(p, tools);
+  if (p.category === 'Food') return dining(p, tools);
+  if (id === 'stop') return shelter(tools);
+  if (id === 'statue') return monument(tools);
+  if (id === 'mast') return highMast(tools);
+  if (id === 'garden') return beds(tools);
+  if (id === 'rocks') return outcrop(tools);
   if (id === 'stadium') {
     box(0, 5, 0, w, 10, d, '#d8d9ce');
     for (let i = -4; i <= 4; i++) {
@@ -259,6 +252,10 @@ export function landmark(p, tools) {
         box(x, y, front + 0.225, 0.115, 2.5, 0.13, '#81969a');
         box(x, y + 0.43, front + 0.225, 2.55, 0.09, 0.12, '#9aa496');
         box(x, y + 1.38, front + 0.35, 3.08, 0.22, 1, id === 'pharmacy' ? '#8298aa' : cream);
+        if (id === 'mca') {
+          for (let k = -4; k <= 4; k++) box(x + k * 0.28, y, front + 0.32, 0.043, 2.53, 0.044, '#262628');
+          for (let k = -2; k <= 2; k++) box(x, y + k * 0.46, front + 0.33, 2.58, 0.045, 0.06, '#262628');
+        }
         if (['commerce', 'engineering', 'mca', 'sdlce'].includes(id))
           box(x - (s * spacing) / 2, y, front + 0.1, id === 'engineering' ? 1.2 : 0.49, level, 0.8, trim);
       }
@@ -344,16 +341,15 @@ export function landmark(p, tools) {
     }
   }
   if (id === 'admin') {
-    box(-14, 8, front + 1, 12, 16, 4, '#24779a');
-    for (let j = 0; j < 7; j++) box(-19 + j * 1.7, 8, front + 3, 0.12, 16, 0.16, '#b9d2da');
-    for (let j = 0; j < 6; j++) box(-14, 1 + j * 2.7, front + 3, 12, 0.13, 0.16, cream);
-    disc(0, front + 20, 18, 12, '#dfc8a4');
-    disc(0, front + 20, 13, 9, '#7eaa51');
-    cyl(0, 1, front + 20, 3, 2, 3, stone);
-    cyl(0, 6, front + 20, 0.18, 11, 0.18, dark);
+    box(0, 9.2, front + 1.4, 12, 8.72, 3, '#247598');
+    for (let j = -4; j <= 4; j++) box(j * 1.42, 9.2, front + 2.95, 0.065, 8.72, 0.095, '#82adb8');
+    for (let j = 0; j < 6; j++) box(0, 5.2 + j * 1.57, front + 2.95, 12, 0.07, 0.08, '#74a1b4');
+    for (const s of [-1, 1])
+      for (let j = 0; j < 9; j++) box(s * (6.2 + j * 4.28), 6.65, front + 0.67, 0.62, 13.45, 1.53, '#faf6ef');
+    adminLawn(tools);
   }
   if (id === 'botany' || id === 'pharmacy') garden(23);
-  else {
+  else if (id !== 'admin') {
     paving(0, front + 7, w * 0.77, 15, '#e3c9a0');
     for (const s of [-1, 1]) {
       shrub(s * side * 0.7, front + 2, side * 0.6, 1.35);
@@ -363,12 +359,6 @@ export function landmark(p, tools) {
       }
     }
     if (w > 40) car(-side * 0.58, front + 7, 0.13);
-  }
-  if (id === 'pothana' || id === 'padmakshi') {
-    for (const s of [-1, 1]) {
-      screen(s * 6.6, h / 2, front + 0.55, 5, h - 0.2, '#ebd198');
-      box(s * 9.5, h / 2, front + 0.65, 1.18, h, 1.25, trim);
-    }
   }
   if (id === 'engineering') {
     for (const s of [-1, 1]) box(s * 8.5, 6.7, front + 0.64, 1, 13.4, 1.45, trim);
@@ -417,7 +407,7 @@ export function landmark(p, tools) {
     front + porch + 0.7,
     upper ? 12.6 : 14.5,
     1.45,
-    id === 'botany' ? '#16689d' : id === 'commerce' ? '#234572' : '#fff4dc',
-    id === 'botany' || id === 'commerce' ? 'white' : '#1f3747',
+    id === 'admin' ? '#195698' : id === 'botany' ? '#16689d' : id === 'commerce' ? '#234572' : '#fff4dc',
+    ['admin', 'botany', 'commerce'].includes(id) ? 'white' : '#1f3747',
   );
 }
