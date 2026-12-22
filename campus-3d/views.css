@@ -1,0 +1,522 @@
+#views {
+  display: flex;
+  gap: 3px;
+  padding: 6px;
+}
+#views button {
+  padding: 0 14px;
+  height: 42px;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+#views .active svg {
+  color: #d9f5a4;
+}
+@media (min-width: 781px) and (max-width: 915px) {
+  #views button {
+    padding: 0 8px;
+  }
+  #views button i {
+    display: none;
+  }
+}
+#views button svg {
+  width: 18px;
+}
+#modes {
+  display: none;
+}
+[data-view='map'] #modes {
+  display: grid;
+  padding: 0;
+  height: auto;
+}
+#modes button {
+  width: 48px;
+  height: 42px;
+  border-radius: 0;
+}
+#altitude,
+.flat .turns {
+  display: none;
+}
+[data-view='fly'] #altitude {
+  display: grid;
+}
+:is([data-view='walk'], [data-view='fly']) :is(.zoom, .turns, #card) {
+  display: none;
+}
+:is([data-view='walk'], [data-view='fly']) nav {
+  top: 50%;
+  transform: translateY(-50%);
+}
+#altitude button,
+#joystick {
+  touch-action: none;
+  user-select: none;
+}
+#angles {
+  position: fixed;
+  z-index: 4;
+  bottom: 32px;
+  left: max(405px, 50% - 155px);
+  width: 310px;
+  padding: 10px 12px 12px;
+  border-radius: 18px;
+}
+#angles > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+}
+#angles button {
+  height: 36px;
+  padding: 4px 10px;
+  font-size: 14px;
+  flex: 1;
+}
+#angles button svg {
+  width: 17px;
+}
+#angles label {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  gap: 10px;
+  font-weight: 600;
+  border-top: 1px solid var(--border);
+  margin: 6px 3px 0;
+  padding-top: 10px;
+}
+#degrees {
+  font-variant-numeric: tabular-nums;
+  width: 30px;
+  text-align: right;
+}
+#elevation {
+  accent-color: var(--pine);
+  cursor: pointer;
+  flex: 1;
+  height: 22px;
+}
+#elevation:focus-visible {
+  outline: 2px solid #ea9431;
+}
+#orbitTip {
+  font-size: 12px;
+  text-align: center;
+  display: block;
+  margin-top: 6px;
+  color: #567069;
+}
+#travel > * {
+  position: fixed;
+  z-index: 3;
+}
+#locator {
+  top: 106px;
+  left: var(--edge);
+  width: 166px;
+  padding: 5px;
+  border-radius: 16px;
+  text-align: center;
+}
+#mini {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 11px;
+  cursor: default;
+}
+#nearby {
+  padding: 6px 2px 3px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+#joystick {
+  left: calc(var(--edge) + 12px);
+  bottom: 49px;
+  display: grid;
+  place-items: center;
+  width: 134px;
+  height: 134px;
+  border-radius: 50%;
+  background: #102f2f80;
+  border: 1px solid #ffffffb0;
+  box-shadow: 0 5px 15px #13382c30;
+  backdrop-filter: blur(5px);
+  cursor: move;
+}
+#joystick i {
+  position: absolute;
+  color: white;
+}
+#joystick i:first-child {
+  top: 4px;
+}
+#joystick i:nth-child(2) {
+  right: 4px;
+}
+#joystick i:nth-child(3) {
+  bottom: 4px;
+}
+#joystick i:nth-child(4) {
+  left: 4px;
+}
+#joystick span {
+  width: 39%;
+  height: 39%;
+  border-radius: 50%;
+  background: #fffff4;
+  box-shadow: 0 3px 12px #102d3080;
+  pointer-events: none;
+}
+#joystick.held span {
+  background: #d7f5a4;
+}
+#travelTools {
+  bottom: 48px;
+  right: calc(var(--edge) + 55px);
+  padding: 5px;
+  display: flex;
+}
+#travelTools button {
+  padding: 10px 14px;
+  font-size: 14px;
+}
+#halt {
+  color: white;
+  background: #ac4833;
+}
+@media (min-width: 781px) and (max-width: 1090px) {
+  #travelTools {
+    flex-direction: column;
+    right: var(--edge);
+    bottom: 85px;
+  }
+}
+@media (max-width: 780px) {
+  #instructions {
+    font-size: 12px;
+  }
+  #hints {
+    white-space: normal;
+  }
+}
+#hints {
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #10352fe6;
+  border-radius: 18px;
+  color: white;
+  padding: 12px 20px;
+  text-align: center;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+}
+#instructions {
+  font-weight: 650;
+  margin-bottom: 3px;
+}
+#speedHint {
+  font-size: 13px;
+  color: #e4f6e5;
+}
+@media (max-width: 1120px) {
+  #browse {
+    display: none;
+  }
+  #views button {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 980px) {
+  #brand span,
+  kbd {
+    display: none;
+  }
+  .bar {
+    gap: 12px;
+  }
+  .find {
+    padding-left: 12px;
+  }
+  #hints {
+    bottom: 42px;
+    left: calc(50% - 52px);
+    padding: 10px 12px;
+  }
+  #speedHint {
+    font-size: 12px;
+  }
+  #travelTools {
+    right: var(--edge);
+    bottom: 85px;
+  }
+}
+@media (max-width: 780px) {
+  header {
+    flex-wrap: wrap;
+    gap: 9px;
+  }
+  #views {
+    order: 3;
+    flex: 1 0 100%;
+    padding: 4px;
+    justify-content: space-between;
+    border-radius: 14px;
+  }
+  #views button {
+    height: 39px;
+    flex: auto;
+    gap: 5px;
+    padding: 0 5px;
+    font-size: 13px;
+  }
+  #views button svg {
+    width: 16px;
+  }
+  #browse {
+    display: flex;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  #directory {
+    top: 73px;
+  }
+  nav {
+    top: 134px;
+    transform: none;
+  }
+  #modes button {
+    width: 41px;
+    height: 36px;
+  }
+  #angles {
+    left: var(--edge);
+    width: min(355px, 100vw - 24px);
+    bottom: 185px;
+    padding: 4px 8px;
+  }
+  #angles label {
+    margin-top: 2px;
+    padding: 4px 0;
+  }
+  #orbitTip {
+    display: none;
+  }
+  [data-view='orbit'] #card {
+    padding: 7px 12px 10px;
+  }
+  [data-view='orbit'] #card .heading {
+    height: 30px;
+  }
+  [data-view='orbit'] #card .content {
+    margin: 2px 0 6px;
+    gap: 10px;
+  }
+  [data-view='orbit'] #photo,
+  [data-view='orbit'] #photo img {
+    height: 46px;
+    width: 55px;
+  }
+  [data-view='orbit'] h1 {
+    font-size: 17px;
+    margin-bottom: 3px;
+  }
+  [data-view='orbit'] #details {
+    font-size: 11px;
+  }
+  [data-view='orbit'] .actions button {
+    height: 37px;
+  }
+  [data-view='orbit'] #card {
+    height: 145px;
+  }
+  #info {
+    top: 136px;
+    bottom: auto;
+    right: auto;
+    left: var(--edge);
+  }
+  #locator {
+    top: 132px;
+    width: 122px;
+  }
+  #nearby {
+    font-size: 11px;
+  }
+  #joystick {
+    width: 116px;
+    height: 116px;
+    bottom: 98px;
+    left: 18px;
+  }
+  #hints {
+    bottom: 30px;
+    width: max-content;
+    max-width: 95vw;
+    left: 50%;
+    padding: 7px 14px;
+    line-height: 1.18;
+    border-radius: 13px;
+  }
+  #instructions {
+    font-size: 13px;
+  }
+  #speedHint {
+    font-size: 11px;
+  }
+  #travelTools {
+    bottom: 102px;
+    display: grid;
+  }
+  [data-view='walk'] #info,
+  [data-view='fly'] #info {
+    right: var(--edge);
+    left: auto;
+  }
+}
+@media (max-width: 385px) {
+  #views button {
+    gap: 3px;
+    font-size: 12px;
+  }
+  #views button svg {
+    width: 14px;
+  }
+  #angles button {
+    padding: 4px;
+  }
+  #browse {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-height: 685px) and (max-width: 780px) {
+  #angles {
+    bottom: 173px;
+  }
+}
+@media (max-height: 685px) {
+  #angles label {
+    padding-top: 3px;
+  }
+  #orbitTip,
+  #info,
+  .turns {
+    display: none;
+  }
+  #locator {
+    width: 112px;
+  }
+}
+@media (max-height: 555px) {
+  #brand span,
+  #browse,
+  #orbitTip,
+  #locator,
+  #hints,
+  .turns,
+  #card .heading,
+  #photo,
+  #details {
+    display: none;
+  }
+  header {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .bar {
+    height: 46px;
+    padding: 0 6px;
+    flex: 1;
+    min-width: 0;
+  }
+  .find {
+    flex: 1;
+    min-width: 0;
+    padding-left: 4px;
+  }
+  .find input {
+    width: 100%;
+  }
+  #views {
+    flex: 0 1 auto;
+    padding: 4px;
+  }
+  #views button {
+    height: 38px;
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  #views svg {
+    display: none;
+  }
+  nav {
+    top: 78px;
+    transform: none;
+    gap: 5px;
+  }
+  nav button,
+  #modes button {
+    width: 38px;
+    height: 34px;
+  }
+  #north {
+    height: 44px;
+  }
+  #directory {
+    top: 65px;
+    max-height: calc(100dvh - 74px);
+  }
+  #card,
+  [data-view='orbit'] #card {
+    width: min(220px, 38vw);
+    height: auto;
+    bottom: 24px;
+    padding: 7px;
+  }
+  #card h1 {
+    font-size: 15px;
+    margin: 0;
+  }
+  .actions button {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .actions svg {
+    display: none;
+  }
+  #angles {
+    bottom: 24px;
+    left: auto;
+    right: 65px;
+    width: min(46vw, 280px);
+    padding: 4px 6px;
+  }
+  #angles button {
+    padding: 2px;
+    font-size: 12px;
+  }
+  #angles label {
+    margin: 0;
+    padding-top: 0;
+    font-size: 12px;
+  }
+  #joystick {
+    bottom: 30px;
+    width: 100px;
+    height: 100px;
+  }
+  #travelTools {
+    display: flex;
+    bottom: 28px;
+    right: 66px;
+  }
+}

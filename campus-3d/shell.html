@@ -20,7 +20,12 @@
     <div class="find"><i data-icon="search"></i><input id="search" type="search" placeholder="Search campus" aria-label="Search all campus places" autocomplete="off" aria-controls="directory"><kbd>/</kbd></div>
   </div>
   <button class="panel" id="browse"><i data-icon="grid"></i>Places</button>
-  <div class="panel" id="modes"><button id="mode2">2D</button><button id="mode3" class="active">3D</button></div>
+  <div class="panel" id="views" role="group" aria-label="Camera mode">
+    <button data-view="map"><i data-icon="map"></i>Map</button>
+    <button data-view="orbit" class="active"><i data-icon="orbit"></i>Orbit 360°</button>
+    <button data-view="walk"><i data-icon="walk"></i>Walk</button>
+    <button data-view="fly"><i data-icon="fly"></i>Fly</button>
+  </div>
 </header>
 <section id="directory" class="panel" hidden>
   <div class="heading"><strong>Campus places</strong><button data-icon="close" aria-label="Close places" id="dismiss"></button></div>
@@ -28,13 +33,18 @@
 </section>
 <nav aria-label="Map tools">
   <button id="north" class="panel" title="Face north" aria-label="Face north"><span>N</span><svg viewBox="0 0 32 32" width="28" height="28"><path fill="#cf613e" d="M16 1 25 26 16 21Z"/><path fill="#173e38" d="M16 1 7 26 16 21Z"/></svg></button>
-  <div class="panel group">
+  <div class="panel group" id="modes"><button id="mode2">2D</button><button id="mode3">3D</button></div>
+  <div class="panel group zoom">
     <button id="in" data-icon="plus" title="Zoom in" aria-label="Zoom in"></button>
     <button id="out" data-icon="minus" title="Zoom out" aria-label="Zoom out"></button>
   </div>
   <div class="panel group turns">
     <button id="left" data-icon="left" title="Rotate left" aria-label="Rotate left"></button>
     <button id="right" data-icon="right" title="Rotate right" aria-label="Rotate right"></button>
+  </div>
+  <div class="panel group" id="altitude">
+    <button data-lift="1" data-icon="up" title="Rise (E)" aria-label="Rise"></button>
+    <button data-lift="-1" data-icon="down" title="Descend (Q)" aria-label="Descend"></button>
   </div>
   <button id="overview" class="panel" title="Show entire campus" aria-label="Show entire campus" data-icon="fit"></button>
 </nav>
@@ -52,6 +62,30 @@
     <button id="all"><i data-icon="map"></i>Overview</button>
   </div>
 </aside>
+<section id="angles" class="panel" aria-label="Building controls">
+  <div><button id="spin" title="Toggle automatic rotation"><i data-icon="orbit"></i>Spin</button>
+    <button id="solo" title="Hide surrounding buildings and trees"><i data-icon="cube"></i>Isolate</button>
+    <button id="front" title="Return to the front of the building"><i data-icon="reset"></i>Front</button>
+  </div>
+  <label>Elevation <input id="elevation" type="range" min="0" max="89" aria-label="Camera elevation in degrees"><output id="degrees"></output></label>
+  <span id="orbitTip">Drag to rotate and tilt · Scroll to zoom</span>
+</section>
+<section id="travel" hidden>
+  <div id="locator" class="panel">
+    <canvas id="mini" width="360" height="240" aria-label="Local map with heading"></canvas>
+    <div id="nearby"></div>
+  </div>
+  <div id="joystick" aria-label="Drag to move" role="group">
+    <i data-icon="up"></i><i data-icon="forward"></i><i data-icon="down"></i><i data-icon="back"></i>
+    <span></span>
+  </div>
+  <div id="hints"><div id="instructions"></div><span id="speedHint"></span></div>
+  <div class="panel" id="travelTools">
+    <button id="halt" hidden>Stop</button>
+    <button id="speed" aria-pressed="false"><i data-icon="fast"></i>Fast</button>
+    <button id="restart" title="Return to the selected place"><i data-icon="reset"></i>Reset</button>
+  </div>
+</section>
 <button id="info" class="panel" aria-label="About the map" data-icon="info"></button>
 <footer><span>3D preview</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></footer>
 <dialog><div class="heading"><strong id="caption"></strong><button data-icon="close" aria-label="Close" id="close"></button></div><div id="notes"></div></dialog>

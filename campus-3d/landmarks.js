@@ -197,6 +197,14 @@ export function landmark(p, tools) {
       box(s * 16, 8.9, front - 4, 3, 17.8, 8, wall);
       for (let k = 0; k < 5; k++) box(s * 22.98, 8, k * 8 - 17, 0.28, 7, 2.4, glass);
     }
+    for (let j = -3; j <= 3; j++) {
+      box(j * 5, 7, -front + 0.21, 0.7, 14, 1.6, wall);
+      box(j * 5, 9, -front - 0.65, 1.9, 3, 0.32, '#355975');
+    }
+    for (const s of [-1, 1]) {
+      box(s * 8, 2.1, -front + 0.48, 4.1, 4.2, 1.95, dark);
+      box(s * 8, 4.4, -front - 0.36, 5, 0.28, 2, cream);
+    }
     box(0, 9, front - 6, 30, 18, 8, wall);
     slab(14.05, w - 5, d - 12, '#ddcda8', 0.55, -6);
     for (let j = -17; j <= 17; j += 2) box(j, 14.43, -6, 0.27, 0.3, d - 13, cream);
@@ -259,7 +267,20 @@ export function landmark(p, tools) {
         box(s * (side + 0.23), y + 1.35, front - j, 1, 0.22, 3.12, cream);
       }
     }
-    box(0, y, -front, w - 3, 2.4, 0.22, '#597079');
+    // Rear bays, lintels and a central stairwell remain visible in a full orbit.
+    const count = Math.floor(w / 4.3);
+    for (let bay = 0; bay < count; bay++) {
+      const x = (bay - (count - 1) / 2) * (w / count);
+      if (Math.abs(x) < 2.8) continue;
+      box(x, y, -front, 2.75, 2.48, 0.25, glass);
+      box(x, y, -front - 0.18, 0.1, 2.5, 0.14, '#aebfbc');
+      box(x, y + 0.45, -front - 0.18, 2.78, 0.1, 0.14, '#aebfbc');
+      box(x, y + 1.37, -front - 0.37, 3.2, 0.18, 1.1, cream);
+    }
+    box(0, y, -front - 0.85, 5.7, level, 2.1, wall);
+    box(0, y, -front - 1.98, 3.8, 2.65, 0.16, glass);
+    for (let j = 0; j < 5; j++) box(0, y - 1.1 + j * 0.54, -front - 2.18, 4, 0.12, 0.4, cream);
+    if (f === levels - 1) box(0, h, -front - 1.12, 6.5, 0.55, 3, trim);
     slab(
       (f + 1) * level - (id === 'library' ? 0.61 : 0.22),
       w + 0.92,
@@ -300,6 +321,13 @@ export function landmark(p, tools) {
         palm(s * 15, z + 4, 0.81);
       }
     paving(0, front + 46, 11, 11, '#e7d1ad');
+    // Paving joints and curb stones along the approach.
+    for (let j = 0; j < 22; j++) {
+      const z = front + 5 + j * 1.9;
+      box(0, 0.012, z, 9.86, 0.018, 0.035, '#bda58a');
+      for (const s of [-1, 1]) box(s * 4.9, 0.098, z, 0.28, 0.2, 1.87, j % 2 ? cream : '#b8684e');
+    }
+    for (let j = -2; j <= 2; j++) box(j * 1.9, 0.012, front + 25, 0.034, 0.018, 40, '#bda58a');
     return;
   }
   if (id === 'exam') {

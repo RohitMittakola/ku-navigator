@@ -1,10 +1,19 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { makeCollision, makeTravel, nearest } from './travel.js';
 import { places } from './places.js';
 import { makeCampus } from './model.js';
 
 const $ = (s) => document.querySelector(s);
 const icons = {
+  walk: 'M14 5a1.6 1.6 0 1 1 0-3.2A1.6 1.6 0 1 1 14 5ZM6 13l1-4 5-2 4 5 4 1M12 7l-2 7 5 3 1 5M10 14l-2 5-4 2',
+  orbit: 'M20 7c5 3-1 8-8 9S0 15 2 11l3-3M5 4v4H1M17 18a7 7 0 1 1 1-11M9 19a7 7 0 0 0 8-1',
+  fly: 'M3 10 21 3l-7 18-3-8-8-3ZM11 13l10-10',
+  up: 'm6 15 6-6 6 6',
+  down: 'm6 9 6 6 6-6',
+  reset: 'M4 11a8 8 0 1 1 2 7M4 4v7h7',
+  cube: 'm12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10',
+  fast: 'm4 6 6 6-6 6m9-12 6 6-6 6',
   search: 'M19 19l-4-4 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Z',
   grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   plus: 'M12 4v16M4 12h16',
@@ -46,7 +55,7 @@ const categories = {
   Services: ['hall', '#17667a', '#d9edf3'],
 };
 function decorate(el, p) {
-  const [type, color, tint] = categories[p.category];
+  const [type, color, tint] = categories[p.category] || ['cube', '#4e6356', '#e4ebe1'];
   el.style.setProperty('--color', color);
   el.style.setProperty('--tint', tint);
   return type;
@@ -69,11 +78,15 @@ const photos = {
   sdlce: 'PHOTO(sdlce)',
   '2ndgate': 'PHOTO(2ndgate)',
 };
+let view = 'orbit',
+  solo = false;
 let selected = places[0],
   closeup = false,
   flat = false,
   filter = 'All';
 function showDialog(title, body) {
+  stopMotion();
+  travel.stop();
   $('#caption').textContent = title;
   $('#notes').innerHTML = body;
   $('dialog').showModal();
@@ -81,7 +94,7 @@ function showDialog(title, body) {
 $('#brand').onclick = $('#info').onclick = () =>
   showDialog(
     'KU Navigator',
-    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>Drag to pan. Right-drag to tilt and rotate, or use two fingers to turn. Scroll or pinch to zoom. The compass resets north.</p><em>Design preview only. Building heights, gardens and some positions are estimates. This map is not intended for wayfinding.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). Reference photos from the KU Navigator project.</p>',
+    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. Reset returns to that starting point.</p><em>Design preview only. Building heights, gardens and some positions are estimates. This map is not intended for wayfinding.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). Reference photos from the KU Navigator project.</p>',
   );
 $('#close').onclick = () => $('dialog').close();
 $('#details').onclick = $('#photo').onclick = () => {
@@ -104,19 +117,24 @@ function card() {
   if (!p) return;
   const type = decorate($('#card'), p);
   $('#category').innerHTML = '<i>' + icon(type, 16) + '</i>' + p.category;
-  $('#counter').textContent = p.index + 1 + ' / ' + places.length;
+  $('#counter').textContent = p.index + 1 + ' / ' + (p.outline ? campus.outlines.length : places.length);
   $('h1').textContent = p.name;
   $('#details').innerHTML = p.confidence + icon('info', 15);
   $('#photo').innerHTML = p.image
     ? '<img alt="' + p.name + ' reference" src="' + photos[p.image] + '">'
     : icon(type, 34);
-  $('#focus').innerHTML = icon(closeup ? 'map' : 'eye', 18) + (closeup ? 'Map view' : 'Close-up');
+  $('#focus').innerHTML =
+    view === 'map'
+      ? icon('orbit') + 'Orbit 360°'
+      : icon(closeup ? 'map' : 'eye', 18) + (closeup ? 'Zoom out' : 'Close-up');
 }
 function dismiss() {
   $('#directory').hidden = true;
   $('#search').blur();
 }
 function directory() {
+  stopMotion();
+  travel.stop();
   $('#directory').hidden = false;
   const q = $('#search')
     .value.toLowerCase()
@@ -177,7 +195,11 @@ $('#search').onkeydown = (e) => {
 $('#dismiss').onclick = dismiss;
 document.addEventListener('keydown', (e) => {
   if ($('dialog').open) return;
-  if (e.key === 'Escape') dismiss();
+  if (e.key === 'Escape') {
+    stopMotion();
+    if ($('#directory').hidden && isTravel()) changeView('map');
+    else dismiss();
+  }
   if (e.key === '/' && e.target !== $('#search')) {
     e.preventDefault();
     $('#search').focus();
@@ -247,13 +269,12 @@ function resize() {
 }
 function projectPins() {
   const used = [];
-  const boxes = [$('header'), $('nav'), $('#card'), $('#info')]
+  const boxes = [$('header'), $('nav'), $('#card'), $('#info'), $('#angles')]
     .filter((el) => el.offsetHeight)
     .map((el) => el.getBoundingClientRect());
   const points = places
     .map((p) => {
-      if (p.id === 'ground' && p === selected && closeup) vec.set(p.x - 50, 10, p.z - 6);
-      else vec.set(p.x, p.h + 2, p.z);
+      vec.set(p.x, p.h + 2, p.z);
       vec.project(camera);
       return {
         p,
@@ -291,14 +312,23 @@ function projectPins() {
     }
   }
 }
+function isTravel() {
+  return view === 'walk' || view === 'fly';
+}
 function draw() {
-  if (!ready) return;
+  if (!ready || isTravel()) return;
   limitPan();
-  const d = camera.position.distanceTo(controls.target),
-    size = Math.min(990, Math.max(70, d * 0.78));
+  const d = controls.getDistance();
+  $('#degrees').textContent = Math.round(90 - controls.getPolarAngle() / rad) + '°';
+  $('#elevation').value = Math.round(90 - controls.getPolarAngle() / rad);
+  paint(camera, controls.getAzimuthalAngle(), controls.target, d);
+  if (!solo) projectPins();
+}
+function paint(active, yaw, center = active.position, d = 75) {
+  const size = Math.min(990, Math.max(85, d * 0.78));
   scene.fog.density = 0.34 / Math.max(135, d);
-  if (shadowCenter.distanceTo(controls.target) > size * 0.21 || Math.abs(size - lastSize) > size * 0.24) {
-    shadowCenter.copy(controls.target);
+  if (shadowCenter.distanceTo(center) > size * 0.21 || Math.abs(size - lastSize) > size * 0.24) {
+    shadowCenter.copy(center);
     lastSize = size;
     sun.target.position.copy(shadowCenter);
     sun.position.copy(shadowCenter).addScaledVector(vec.set(-0.62, 1, 0.6), size * 1.5);
@@ -307,9 +337,9 @@ function draw() {
     cam.updateProjectionMatrix();
     renderer.shadowMap.needsUpdate = true;
   }
-  $('#north svg').style.transform = 'rotate(' + controls.getAzimuthalAngle() + 'rad)';
-  renderer.render(scene, camera);
-  projectPins();
+  $('#north svg').style.transform = 'rotate(' + yaw + 'rad)';
+  sky.position.copy(active.position);
+  renderer.render(scene, active);
 }
 function state() {
   return {
@@ -321,155 +351,300 @@ function state() {
     tilt: controls.getPolarAngle(),
   };
 }
+function setCamera({ x, y, z, d, a, tilt }) {
+  controls.target.set(x, y, z);
+  camera.position.setFromSphericalCoords(d, tilt, a).add(controls.target);
+  if (!controls.update()) draw();
+}
 function move(to, instant = false) {
-  cancelAnimationFrame(animation);
+  stopMotion();
   const from = state(),
     end = { ...from, ...to };
   end.a = from.a + Math.atan2(Math.sin(end.a - from.a), Math.cos(end.a - from.a));
-  const duration =
-    instant || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : to.x !== undefined ? 850 : 380;
+  if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    setCamera(end);
+    return;
+  }
+  const duration = to.x !== undefined ? 750 : 350;
   let start;
   function tick(now) {
     start ??= now;
-    const t = duration ? Math.min(1, (now - start) / duration) : 1;
-    const u = t * t * (3 - 2 * t);
+    const t = Math.min(1, (now - start) / duration),
+      u = t * t * (3 - 2 * t);
     const at = (k) => from[k] + (end[k] - from[k]) * u;
     const d = at('d') + Math.sin(u * Math.PI) * Math.hypot(end.x - from.x, end.z - from.z) * 0.29;
-    controls.target.set(at('x'), at('y'), at('z'));
-    camera.position.setFromSphericalCoords(d, at('tilt'), at('a')).add(controls.target);
-    if (!controls.update()) draw();
+    setCamera({ x: at('x'), y: at('y'), z: at('z'), d, a: at('a'), tilt: at('tilt') });
     if (t < 1) animation = requestAnimationFrame(tick);
   }
   animation = requestAnimationFrame(tick);
 }
-function mode(value) {
-  flat = value;
-  $('#mode2').classList.toggle('active', flat);
-  $('#mode3').classList.toggle('active', !flat);
-  controls.minPolarAngle = flat ? 0.0001 : 0.04;
+function pressed(button, enabled) {
+  button.classList.toggle('active', enabled);
+  button.setAttribute('aria-pressed', String(enabled));
+}
+function stopMotion() {
+  cancelAnimationFrame(animation);
+  pressed($('#spin'), false);
+}
+function isolate(value) {
+  solo = value;
+  pressed($('#solo'), value);
+  campus.isolate(solo ? selected : null);
+  renderer.shadowMap.needsUpdate = true;
+}
+function setView(next, plan = false) {
+  stopMotion();
+  dismiss();
+  view = next;
+  flat = plan;
+  const orbit = view === 'orbit';
+  document.body.dataset.view = view;
+  document.body.classList.toggle('flat', flat);
+  for (const b of document.querySelectorAll('button[data-view]')) pressed(b, b.dataset.view === view);
+  pressed($('#mode2'), flat);
+  pressed($('#mode3'), !flat);
+  $('#angles').hidden = !orbit;
+  $('#travel').hidden = !isTravel();
+  $('#labels').hidden = isTravel() || (solo && orbit);
+  $('#orbitTip').textContent = matchMedia('(pointer:coarse)').matches
+    ? 'Drag to rotate and tilt · Pinch to zoom'
+    : 'Drag to rotate and tilt · Scroll to zoom';
+  if (!isTravel()) travel.exit();
+  controls.enabled = !isTravel();
+  controls.enablePan = !orbit;
+  controls.mouseButtons.LEFT = orbit ? T.MOUSE.ROTATE : T.MOUSE.PAN;
+  controls.touches.ONE = orbit ? T.TOUCH.ROTATE : T.TOUCH.PAN;
+  controls.touches.TWO = orbit ? T.TOUCH.DOLLY_ROTATE : T.TOUCH.DOLLY_PAN;
+  controls.minPolarAngle = flat ? 0.0001 : 0.014;
+  controls.maxPolarAngle = orbit ? Math.PI / 2 : 1.49;
   controls.enableRotate = !flat;
-  $('#mode2').setAttribute('aria-pressed', String(flat));
-  $('#mode3').setAttribute('aria-pressed', String(!flat));
+  controls.minDistance = orbit ? Math.hypot(selected.w, selected.d) * 0.5 + 9 : 24;
+  controls.maxDistance = orbit ? Math.max(600, selected.w * 12) : 9000;
+  isolate(orbit && solo);
+  card();
 }
 function focusPlace(p, instant = false) {
   const aspect = Math.min(1.8, camera.aspect);
-  if (p.id === 'ground' && closeup) {
-    move(
-      {
-        x: p.x - 50,
-        z: p.z - 6,
-        y: 4,
-        d: Math.max(73, 88 / aspect),
-        a: p.a + Math.PI / 2 + 0.31,
-        tilt: 1.26,
-      },
-      instant,
-    );
+  if (isTravel()) {
+    travel.start(view, p);
     return;
   }
-  const distance = closeup
-    ? Math.max(42, (p.w * 1.78) / aspect, p.h * 3.1) + p.d * 0.55
+  const orbit = view === 'orbit';
+  const d = closeup
+    ? Math.max(42, (p.w * 1.61) / aspect, p.h * 3.1) + p.d * 0.55
     : Math.max(
-        120,
-        (p.w * 1.9) / aspect,
-        p.d * 1.6,
-        p.id === 'library' ? 164 : 0,
-        p.id === 'auditorium' ? 154 : 0,
-      ) * (small() ? 1.15 : 1);
-  const tilt = flat ? 0.0001 : closeup ? 1.33 : 1.01;
-  const a = flat ? 0 : p.a + (closeup ? (p.id === 'library' ? 0.025 : 0.115) : 0.54);
-  const offset = closeup ? p.h * 0.45 : 0;
-  const slide = small() ? (distance * 0.047) / Math.cos(tilt) : 0;
-  const forward = slide + (closeup ? p.d * 0.47 : 0);
+        114,
+        (p.w * 1.88) / aspect,
+        p.d * 1.56,
+        p.id === 'library' ? 152 : 0,
+        p.id === 'auditorium' ? 150 : 0,
+      ) * (small() ? 1.12 : 1);
   move(
-    { x: p.x + Math.sin(a) * forward, z: p.z + Math.cos(a) * forward, y: offset, d: distance, tilt, a },
+    {
+      x: p.x,
+      y: orbit ? p.h * 0.41 : 0,
+      z: p.z,
+      d,
+      tilt: flat ? 0.0001 : closeup ? 1.36 : 1.01,
+      a: flat ? 0 : p.a + (closeup ? 0 : 0.54),
+    },
     instant,
   );
 }
 function select(p, detail = false) {
+  const different = p !== selected;
   selected = p;
   closeup = detail;
-  if (detail) mode(false);
   $('#search').value = '';
-  dismiss();
-  card();
-  focusPlace(p);
+  setView(detail ? 'orbit' : view, detail ? false : flat);
+  focusPlace(p, different && view === 'orbit' && solo);
 }
 function overview() {
+  const instant = isTravel();
   selected = null;
   closeup = false;
-  dismiss();
-  card();
-  move({
-    x: 40,
-    y: 0,
-    z: -158,
-    d: Math.min(9000, Math.max(2440, 3280 / camera.aspect)),
-    tilt: flat ? 0.0001 : 0.45,
-    a: 0,
-  });
+  setView('map', flat);
+  move(
+    {
+      x: 40,
+      y: 0,
+      z: -158,
+      d: Math.min(9000, Math.max(2440, 3280 / camera.aspect)),
+      tilt: flat ? 0.0001 : 0.45,
+      a: 0,
+    },
+    instant,
+  );
+}
+function changeView(next) {
+  const roaming = isTravel();
+  const origin = roaming ? travel.position.clone() : controls.target.clone();
+  const yaw = roaming ? travel.yaw : controls.getAzimuthalAngle();
+  const focus = selected || nearest(origin);
+  closeup = false;
+  if (next === 'orbit') {
+    selected =
+      roaming ||
+      (view === 'map' && state().d < 800 && Math.hypot(focus.x - origin.x, focus.z - origin.z) > 10)
+        ? nearest(origin)
+        : focus;
+    setView('orbit');
+    focusPlace(selected, roaming || state().d > 500);
+  } else if (next === 'map') {
+    setView('map');
+    if (roaming) {
+      selected = nearest(origin);
+      card();
+      move({ x: origin.x, y: 0, z: origin.z, d: Math.max(155, origin.y * 2), a: yaw, tilt: 0.84 }, true);
+    } else move({ tilt: 0.84, y: 0, d: Math.max(152, state().d) });
+  } else {
+    const fromMap =
+      view === 'map' &&
+      state().d < 800 &&
+      (!selected || Math.hypot(origin.x - selected.x, origin.z - selected.z) > 10);
+    selected = fromMap ? nearest(origin) : focus;
+    setView(next);
+    if (roaming) travel.start(next);
+    else if (fromMap) travel.start(next, null, { position: origin, yaw });
+    else travel.start(next, focus);
+  }
+}
+for (const b of document.querySelectorAll('button[data-view]')) {
+  const choose = () => {
+    if (b.dataset.view !== view) changeView(b.dataset.view);
+  };
+  b.onclick = choose;
+  // Mobile browsers can suppress a synthetic click just after an orbit gesture.
+  b.onpointerup = (e) => {
+    if (e.pointerType === 'touch' && b.contains(document.elementFromPoint(e.clientX, e.clientY))) choose();
+  };
 }
 $('#mode2').onclick = () => {
-  mode(true);
-  closeup = false;
-  card();
+  setView('map', true);
   move({ tilt: 0.0001, a: 0, y: 0 });
 };
 $('#mode3').onclick = () => {
-  mode(false);
+  setView('map');
   move({ tilt: state().d > 1500 ? 0.45 : 0.97 });
 };
-$('#prev').onclick = () => select(places[(selected.index + places.length - 1) % places.length], closeup);
-$('#next').onclick = () => select(places[(selected.index + 1) % places.length], closeup);
+function cycle(step) {
+  const list = selected.outline ? campus.outlines : places;
+  select(list[(selected.index + list.length + step) % list.length], closeup);
+}
+$('#prev').onclick = () => cycle(-1);
+$('#next').onclick = () => cycle(1);
 $('#hide').onclick = () => {
   selected = null;
   closeup = false;
-  card();
+  setView('map', flat);
   draw();
 };
-$('#focus').onclick = () => select(selected, !closeup);
+$('#focus').onclick = () => {
+  if (view === 'map') {
+    changeView('orbit');
+    return;
+  }
+  select(selected, !closeup);
+};
 $('#all').onclick = $('#overview').onclick = overview;
-$('#north').onclick = () => move({ a: 0 });
+$('#north').onclick = () => (isTravel() ? travel.north() : move({ a: 0 }));
 $('#left').onclick = () => move({ a: state().a - 0.51 });
 $('#right').onclick = () => move({ a: state().a + 0.51 });
-$('#in').onclick = () => move({ d: Math.max(24, state().d * 0.66) });
-$('#out').onclick = () => move({ d: Math.min(9000, state().d * 1.5) });
+$('#in').onclick = () => move({ d: Math.max(controls.minDistance, state().d * 0.72) });
+$('#out').onclick = () => move({ d: Math.min(controls.maxDistance, state().d * 1.42) });
+$('#elevation').oninput = (e) => move({ tilt: (90 - Number(e.target.value)) * rad }, true);
+$('#front').onclick = () => move({ a: selected.a, tilt: 1.36 });
+$('#restart').onclick = () => travel.start(view, selected);
+$('#solo').onclick = () => {
+  isolate(!solo);
+  $('#labels').hidden = solo;
+  draw();
+};
+$('#spin').onclick = () => {
+  const running = $('#spin').classList.contains('active');
+  stopMotion();
+  if (running) return;
+  pressed($('#spin'), true);
+  let previous = performance.now();
+  function spin(now) {
+    const s = state();
+    s.a += Math.min(now - previous, 120) * rad * 0.021;
+    previous = now;
+    setCamera(s);
+    animation = requestAnimationFrame(spin);
+  }
+  animation = requestAnimationFrame(spin);
+};
 controls.addEventListener('start', () => {
-  cancelAnimationFrame(animation);
+  stopMotion();
   dismiss();
+  // A drag can interrupt a flight between two landmarks. Keep the new orbit centred.
+  if (view === 'orbit' && Math.hypot(controls.target.x - selected.x, controls.target.z - selected.z) > 0.1)
+    focusPlace(selected, true);
 });
 controls.addEventListener('change', draw);
 let down;
 canvas.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
 canvas.addEventListener('click', (e) => {
-  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  if (isTravel() || solo || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
   ray.setFromCamera({ x: (2 * e.clientX) / innerWidth - 1, y: 1 - (2 * e.clientY) / innerHeight }, camera);
-  for (const p of places) {
-    plane.constant = -p.h * 0.55;
-    if (!ray.ray.intersectPlane(plane, vec)) continue;
-    const x = vec.x - p.x,
-      z = vec.z - p.z,
-      C = Math.cos(p.a),
-      S = Math.sin(p.a);
-    if (Math.abs(C * x - S * z) < p.w / 2 + 1 && Math.abs(S * x + C * z) < p.d / 2 + 4) {
-      select(p);
-      break;
-    }
+  const hit = ray.intersectObjects(campus.selectable, false)[0];
+  if (hit) {
+    const place = hit.object.userData.place;
+    if (place.outline) {
+      selected = place;
+      closeup = false;
+      setView('orbit');
+      focusPlace(place);
+    } else select(place);
+    return;
+  }
+  // The playing surface of the ground is painted on the terrain.
+  const ground = places.find((p) => p.id === 'ground');
+  if (ray.ray.intersectPlane(plane, vec)) {
+    const x = vec.x - ground.x,
+      z = vec.z - ground.z,
+      C = Math.cos(ground.a),
+      S = Math.sin(ground.a);
+    if (Math.hypot(C * x - S * z, Math.max(0, Math.abs(S * x + C * z) - 39)) < 49) select(ground);
   }
 });
-resize();
 window.addEventListener('resize', () => {
-  const wasSmall = camera.aspect < 1;
+  const portrait = camera.aspect < 1;
   resize();
-  if (wasSmall !== camera.aspect < 1 && selected) focusPlace(selected, true);
+  if (isTravel()) travel.resize();
+  else if (portrait !== camera.aspect < 1 && selected && view === 'orbit') focusPlace(selected, true);
   else draw();
 });
+document.addEventListener('visibilitychange', stopMotion);
+const collision = makeCollision();
+const campus = makeCampus(scene, collision);
+const travel = makeTravel(canvas, collision, campus, paint, dismiss, scene);
+const skyGeo = new T.SphereGeometry(1400, 40, 48);
+const colors = [];
+const haze = new T.Color('#e2eddc'),
+  skyBlue = new T.Color('#68b8ee');
+for (let i = 0; i < skyGeo.attributes.position.count; i++) {
+  const y = skyGeo.attributes.position.getY(i) / 1400;
+  colors.push(
+    ...haze
+      .clone()
+      .lerp(skyBlue, Math.min(1, Math.max(0, y) * 1.82) ** 0.72)
+      .toArray(),
+  );
+}
+skyGeo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+const sky = new T.Mesh(
+  skyGeo,
+  new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }),
+);
+sky.renderOrder = -1;
+scene.add(sky);
+resize();
 camera.position.set(-75, 90, -250);
 controls.target.set(-139, 0, -366);
 controls.update();
-makeCampus(scene);
-mode(false);
 ready = true;
-card();
+setView('orbit');
 focusPlace(selected, true);
 $('#loading').remove();

@@ -1,0 +1,471 @@
+import * as T from 'three';
+import { places } from './places.js';
+const $ = (s) => document.querySelector(s);
+const { sin, cos, hypot, PI } = Math;
+const clamp = T.MathUtils.clamp;
+const eye = 1.67;
+const unit = 16;
+const cell = (x) => Math.floor(x / unit);
+
+// Only nearby ground-level obstacles need testing on each step.
+export function makeCollision() {
+  const grid = new Map();
+  const key = (x, z) => x * 1000 + z;
+  function add(x, z, w, d, test) {
+    for (let a = cell(x - w); a <= cell(x + w); a++)
+      for (let b = cell(z - d); b <= cell(z + d); b++) {
+        const id = key(a, b);
+        if (!grid.has(id)) grid.set(id, []);
+        grid.get(id).push(test);
+      }
+  }
+  function box(x, z, w, d, yaw) {
+    const C = cos(yaw),
+      S = sin(yaw),
+      u = w / 2 + 0.36,
+      v = d / 2 + 0.36;
+    add(
+      x,
+      z,
+      Math.abs(u * C) + Math.abs(v * S),
+      Math.abs(v * C) + Math.abs(u * S),
+      (X, Z) => Math.abs((X - x) * C - (Z - z) * S) < u && Math.abs((X - x) * S + (Z - z) * C) < v,
+    );
+  }
+  function polygon(poly) {
+    const xs = poly.map((p) => p[0]),
+      zs = poly.map((p) => p[1]);
+    const w = (Math.max(...xs) - Math.min(...xs)) / 2,
+      d = (Math.max(...zs) - Math.min(...zs)) / 2;
+    add(Math.min(...xs) + w, Math.min(...zs) + d, w, d, (x, z) => {
+      let inside = false;
+      for (let j = 0, k = poly.length - 1; j < poly.length; k = j++) {
+        const [a, b] = poly[j],
+          [c, d] = poly[k];
+        if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) inside = !inside;
+      }
+      return inside;
+    });
+    // Give the walker a shoulder-width margin along the exterior.
+    poly.forEach(([a, b], i) => {
+      const [c, d] = poly[(i + 1) % poly.length];
+      box((a + c) / 2, (b + d) / 2, hypot(c - a, d - b), 0.1, Math.atan2(b - d, c - a));
+    });
+  }
+  function clear(x, z) {
+    return (
+      Math.abs(x - 40) <= 1020 &&
+      Math.abs(z + 185) <= 760 &&
+      !grid.get(key(cell(x), cell(z)))?.some((test) => test(x, z))
+    );
+  }
+  function landing(x, z) {
+    x = clamp(x, -980, 1060);
+    z = clamp(z, -945, 575);
+    if (clear(x, z)) return [x, z];
+    for (let r = 1; r < 120; r++)
+      for (let a = 0; a < 2 * PI; a += 1 / r) {
+        const u = x + r * sin(a),
+          v = z + r * cos(a);
+        if (clear(u, v)) return [u, v];
+      }
+    return [-145, -325];
+  }
+  return { box, polygon, clear, landing };
+}
+
+export function nearest({ x, z }) {
+  return places.reduce((prev, p) => (hypot(p.x - x, p.z - z) < hypot(prev.x - x, prev.z - z) ? p : prev));
+}
+
+export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
+  const camera = new T.PerspectiveCamera(65, 1, 0.075, 1800);
+  const pos = camera.position;
+  const pointer = new T.Raycaster(),
+    floor = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  const goal = new T.Mesh(
+    new T.RingGeometry(0.39, 0.65, 36),
+    new T.MeshBasicMaterial({ color: '#068562', side: T.DoubleSide }),
+  );
+  const rim = new T.Mesh(
+    new T.RingGeometry(0.64, 0.76, 36),
+    new T.MeshBasicMaterial({ color: '#fff9e1', side: T.DoubleSide }),
+  );
+  goal.rotation.x = -Math.PI / 2;
+  goal.visible = false;
+  goal.add(rim);
+  scene.add(goal);
+  let notice;
+  function message(text) {
+    clearTimeout(notice);
+    $('#instructions').textContent =
+      text || (mode === 'walk' ? 'Tap the ground to walk · Drag to look' : 'Drag to look around');
+    if (text && !goal.visible) notice = setTimeout(() => message(), 2100);
+  }
+  function cancelGoal(note) {
+    goal.visible = false;
+    $('#halt').hidden = true;
+    message(note);
+  }
+  function walkTo(event) {
+    pointer.setFromCamera(
+      { x: (2 * event.clientX) / innerWidth - 1, y: 1 - (2 * event.clientY) / innerHeight },
+      camera,
+    );
+    const dest = pointer.ray.intersectPlane(floor, new T.Vector3());
+    if (!dest || dest.distanceTo(pos) > 100) {
+      cancelGoal('Choose nearby ground to walk there');
+      draw();
+      return;
+    }
+    goal.position.set(dest.x, 0.06, dest.z);
+    goal.visible = true;
+    $('#halt').hidden = false;
+    message('Walking · Tap another spot to redirect');
+    draw();
+    kick();
+  }
+  $('#halt').onclick = () => {
+    cancelGoal();
+    draw();
+  };
+  let mode = '',
+    yaw = 0,
+    pitch = 0,
+    fast = false,
+    frame = 0,
+    previous = 0,
+    drag = null;
+  const stick = $('#joystick'),
+    knob = $('#joystick span');
+  const axes = { side: 0, ahead: 0, lift: 0 };
+  const keys = new Set();
+  const mini = $('#mini').getContext('2d');
+  const hint = $('#nearby');
+  let lastLabel = '';
+  function locator() {
+    const size = mode === 'fly' ? Math.max(230, pos.y * 2.4) : 175;
+    const scale = 360 / size;
+    mini.save();
+    mini.fillStyle = '#e6e3ca';
+    mini.fillRect(0, 0, 360, 240);
+    mini.translate(180, 120);
+    mini.scale(scale, scale);
+    mini.translate(-pos.x, -pos.z);
+    const span = campus.span;
+    mini.drawImage(campus.ground, -span / 2, -span / 2 - 160, span, span);
+    const place = nearest(pos);
+    for (const p of places) {
+      mini.save();
+      mini.translate(p.x, p.z);
+      mini.rotate(-p.a);
+      mini.fillStyle = p === place ? '#176755' : '#fff9df';
+      mini.strokeStyle = '#617362';
+      mini.lineWidth = 0.8;
+      if (p.id !== 'ground') {
+        mini.fillRect(-p.w / 2, -p.d / 2, p.w, p.d);
+        mini.strokeRect(-p.w / 2, -p.d / 2, p.w, p.d);
+      }
+      mini.restore();
+    }
+    if (goal.visible) {
+      mini.strokeStyle = '#1d5b47';
+      mini.lineWidth = 2 / scale;
+      mini.beginPath();
+      mini.moveTo(pos.x, pos.z);
+      mini.lineTo(goal.position.x, goal.position.z);
+      mini.stroke();
+    }
+    mini.restore();
+    mini.save();
+    mini.translate(180, 120);
+    mini.rotate(-yaw);
+    mini.fillStyle = '#1561de33';
+    mini.beginPath();
+    mini.moveTo(0, 0);
+    mini.arc(0, 0, 76, -2.2, -0.94);
+    mini.fill();
+    mini.beginPath();
+    mini.moveTo(0, -20);
+    mini.lineTo(14, 15);
+    mini.lineTo(0, 10);
+    mini.lineTo(-14, 15);
+    mini.closePath();
+    mini.strokeStyle = 'white';
+    mini.lineJoin = 'round';
+    mini.lineWidth = 6;
+    mini.stroke();
+    mini.fillStyle = '#175dc6';
+    mini.fill();
+    mini.restore();
+    const label = mode === 'fly' ? Math.round(pos.y) + ' m high' : 'Near ' + place.name;
+    if (label !== lastLabel) {
+      hint.textContent = label;
+      lastLabel = label;
+    }
+  }
+  function draw() {
+    if (!mode) return;
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    paint(camera, yaw);
+    locator();
+  }
+  function resize() {
+    camera.aspect = innerWidth / innerHeight;
+    camera.fov = camera.aspect < 0.8 ? 81 : 65;
+    camera.updateProjectionMatrix();
+    draw();
+  }
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = previous = 0;
+    if (goal.visible) {
+      cancelGoal();
+      draw();
+    }
+    keys.clear();
+    drag = null;
+    axes.side = axes.ahead = axes.lift = 0;
+    knob.style.transform = '';
+    stick.classList.remove('held');
+  }
+  function switchSpeed(value) {
+    fast = value;
+    $('#speed').classList.toggle('active', fast);
+    $('#speed').setAttribute('aria-pressed', String(fast));
+  }
+  function start(next, place, from) {
+    stop();
+    switchSpeed(false);
+    const flying = next === 'fly';
+    if (place) {
+      yaw = place.a;
+      const lateral = { admin: 9, guest: -6, canteen: 3 }[place.id] ?? 0;
+      const ground = place.id === 'ground';
+      const distance = ground
+        ? 0
+        : place.d / 2 +
+          ({ library: 32, auditorium: 37, canteen: 33, gate1: 23, gate2: 23, admin: 34 }[place.id] ??
+            Math.min(26, place.w * 0.55 + 4));
+      pos.set(
+        place.x + sin(yaw) * distance + cos(yaw) * lateral,
+        eye,
+        place.z + cos(yaw) * distance - sin(yaw) * lateral,
+      );
+      yaw += Math.atan2(lateral, distance);
+      if (ground) yaw += PI / 2;
+      pitch = ground ? 0.065 : 0.135;
+      if (flying) {
+        pos.y = ground ? 50 : place.h + 32;
+        pos.x += sin(yaw) * 24;
+        pos.z += cos(yaw) * 24;
+        pitch = -0.58;
+      }
+    } else if (from) {
+      pos.copy(from.position);
+      yaw = from.yaw;
+      pitch = flying ? -0.6 : 0;
+      if (flying) pos.y = 45;
+    } else if (flying) {
+      pos.y = Math.max(22, pos.y);
+      pitch = -0.6;
+    } else pitch = 0;
+    if (!flying) {
+      const [x, z] = collision.landing(pos.x, pos.z);
+      pos.set(x, eye, z);
+    }
+    mode = next;
+    message();
+    $('#speedHint').textContent = matchMedia('(pointer: coarse)').matches
+      ? flying
+        ? 'Move with the stick · Arrows change height'
+        : 'Move with the stick · Tap Fast to run'
+      : flying
+        ? 'WASD to move · Q / E for height · Shift to boost'
+        : 'WASD to move · Q / E to turn · Shift to run';
+    resize();
+  }
+  function tick(time) {
+    frame = 0;
+    if (!mode) return;
+    const dt = Math.min(0.1, Math.max(0.001, (time - previous) / 1000));
+    previous = time;
+    const held = (...codes) => Number(codes.some((k) => keys.has(k)));
+    const ahead = axes.ahead + held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown');
+    const side = axes.side + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
+    const lift = axes.lift + held('KeyE') - held('KeyQ');
+    const flying = mode === 'fly';
+    if (!ahead && !side && !lift && !goal.visible) {
+      previous = 0;
+      return;
+    }
+    if (!flying) yaw -= lift * dt * 1.85;
+    const boost = fast || held('ShiftLeft', 'ShiftRight');
+    const speed = flying ? (boost ? 64 : 18) : boost ? 7.8 : 2.65;
+    const step = (speed * dt) / Math.max(1, hypot(side, ahead, flying ? lift : 0));
+    let dx = (side * cos(yaw) - ahead * sin(yaw)) * step;
+    let dz = (-side * sin(yaw) - ahead * cos(yaw)) * step;
+    if (goal.visible) {
+      const vx = goal.position.x - pos.x,
+        vz = goal.position.z - pos.z;
+      const distance = hypot(vx, vz);
+      if (distance < 0.2) {
+        cancelGoal();
+        draw();
+        return;
+      }
+      dx = vx * Math.min(step / distance, 1);
+      dz = vz * Math.min(step / distance, 1);
+    }
+    if (flying) {
+      pos.x = clamp(pos.x + dx, -980, 1060);
+      pos.z = clamp(pos.z + dz, -945, 575);
+      pos.y = clamp(pos.y + lift * step, eye, 580);
+    } else {
+      // Subdivide long frames and slide along walls rather than tunnelling through.
+      const n = Math.ceil(hypot(dx, dz) / 0.18);
+      for (let i = 0; i < n; i++) {
+        if (goal.visible && !collision.clear(pos.x + dx / n, pos.z + dz / n)) {
+          cancelGoal('Path blocked · Choose a spot to the side');
+          break;
+        }
+        if (collision.clear(pos.x + dx / n, pos.z)) pos.x += dx / n;
+        if (collision.clear(pos.x, pos.z + dz / n)) pos.z += dz / n;
+      }
+    }
+    draw();
+    frame = requestAnimationFrame(tick);
+  }
+  function kick() {
+    if (frame || !mode) return;
+    previous = performance.now() - 16;
+    frame = requestAnimationFrame(tick);
+  }
+  const movement = [
+    'KeyW',
+    'KeyS',
+    'KeyA',
+    'KeyD',
+    'ArrowUp',
+    'ArrowDown',
+    'ArrowLeft',
+    'ArrowRight',
+    'KeyE',
+    'KeyQ',
+    'ShiftLeft',
+    'ShiftRight',
+  ];
+  document.addEventListener('keydown', (e) => {
+    if (
+      !mode ||
+      !movement.includes(e.code) ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      e.target.matches('input') ||
+      $('dialog').open ||
+      !$('#directory').hidden
+    )
+      return;
+    if (goal.visible && !e.code.startsWith('Shift')) cancelGoal();
+    e.preventDefault();
+    keys.add(e.code);
+    kick();
+  });
+  document.addEventListener('keyup', (e) => keys.delete(e.code));
+  window.addEventListener('blur', stop);
+  document.addEventListener('visibilitychange', stop);
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!mode || drag) return;
+    dismiss();
+    canvas.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0 };
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!mode || drag?.id !== e.pointerId) return;
+    const factor = 3.8 / Math.max(460, Math.min(innerWidth, innerHeight));
+    drag.travel += hypot(e.clientX - drag.x, e.clientY - drag.y);
+    yaw -= (e.clientX - drag.x) * factor;
+    pitch = clamp(pitch - (e.clientY - drag.y) * factor, -1.55, 1.55);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    draw();
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (
+      mode === 'walk' &&
+      drag?.id === e.pointerId &&
+      drag.travel < 6 &&
+      e.button === 0 &&
+      !axes.side &&
+      !axes.ahead &&
+      !keys.size
+    )
+      walkTo(e);
+  });
+  canvas.addEventListener('lostpointercapture', (e) => {
+    if (drag?.id === e.pointerId) drag = null;
+  });
+  const axis = (e) => {
+    const b = stick.getBoundingClientRect(),
+      r = b.width * 0.34;
+    const x = e.clientX - b.x - b.width / 2,
+      y = e.clientY - b.y - b.height / 2;
+    const dist = Math.max(r, hypot(x, y));
+    axes.side = x / dist;
+    axes.ahead = -y / dist;
+    knob.style.transform = 'translate(' + axes.side * r + 'px,' + -axes.ahead * r + 'px)';
+    kick();
+  };
+  stick.onpointerdown = (e) => {
+    if (goal.visible) cancelGoal();
+    stick.setPointerCapture(e.pointerId);
+    stick.classList.add('held');
+    axis(e);
+  };
+  stick.onpointermove = (e) => {
+    if (stick.hasPointerCapture(e.pointerId)) axis(e);
+  };
+  stick.onlostpointercapture = () => {
+    axes.side = axes.ahead = 0;
+    knob.style.transform = '';
+    stick.classList.remove('held');
+  };
+  document.querySelectorAll('[data-lift]').forEach((button) => {
+    button.onpointerdown = (e) => {
+      button.setPointerCapture(e.pointerId);
+      axes.lift = Number(button.dataset.lift);
+      kick();
+    };
+    button.onlostpointercapture = () => {
+      axes.lift = 0;
+    };
+    button.onclick = (e) => {
+      if (!e.detail) {
+        pos.y = clamp(pos.y + Number(button.dataset.lift) * 4, eye, 580);
+        draw();
+      }
+    };
+  });
+  $('#speed').onclick = () => switchSpeed(!fast);
+  return {
+    start,
+    stop,
+    resize,
+    draw,
+    exit() {
+      stop();
+      mode = '';
+    },
+    north() {
+      yaw = 0;
+      draw();
+    },
+    get position() {
+      return pos;
+    },
+    get yaw() {
+      return yaw;
+    },
+  };
+}

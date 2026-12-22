@@ -6,7 +6,19 @@ import { landmark } from './landmarks.js';
 const pi = Math.PI,
   sin = Math.sin,
   cos = Math.cos;
-export function makeCampus(scene) {
+export function makeCampus(scene, collision) {
+  let owner = null;
+  const objects = [];
+  const selectable = [];
+  const outlines = [];
+  function addObject(mesh, place) {
+    scene.add(mesh);
+    if (place) {
+      mesh.userData.place = place;
+      selectable.push(mesh);
+    }
+    objects.push({ mesh, place });
+  }
   let seed = 584;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const choose = (list) => list[Math.floor(rand() * list.length)];
@@ -37,8 +49,11 @@ export function makeCampus(scene) {
     obj.rotation.set(rx, yaw + angle, rz, 'YXZ');
     obj.scale.set(w, h, d);
     obj.updateMatrix();
-    const key = shape + ':' + Math.floor(X / 250) + ':' + Math.floor(Z / 250);
-    if (!batches.has(key)) batches.set(key, { shape, ms: [], colors: [] });
+    if (y - h / 2 < 1.75 && y + h / 2 > 0.83 && (shape === 'box' || shape === 'round'))
+      collision.box(X, Z, w, d, yaw + angle);
+    const group = owner?.id === 'library' && z > owner.d / 2 + 14 ? null : owner;
+    const key = (group?.id || '') + ':' + shape + ':' + Math.floor(X / 250) + ':' + Math.floor(Z / 250);
+    if (!batches.has(key)) batches.set(key, { shape, owner: group, ms: [], colors: [] });
     const b = batches.get(key);
     obj.matrix.toArray(b.ms, b.ms.length);
     col.set(color).toArray(b.colors, b.colors.length);
@@ -64,7 +79,7 @@ export function makeCampus(scene) {
     const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }));
     m.position.set(ox + x * cos(yaw) + z * sin(yaw), y, oz + z * cos(yaw) - x * sin(yaw));
     m.rotation.y = yaw + angle;
-    scene.add(m);
+    addObject(m, owner);
   }
   // A metre-based ground texture keeps the curved road network in a single draw.
   const ground = document.createElement('canvas'),
@@ -130,22 +145,19 @@ export function makeCampus(scene) {
     w: { trunk: 9, secondary: 10, tertiary: 8, residential: 7.5, track: 3, path: 2 }[type] || 5.5,
     type,
   }));
-  // Short approach for the navigator's original first gate.
-  roads.push({
-    p: [
-      [466, 500],
-      [473, 460],
-      [478, 415],
-      [482, 384],
-    ],
-    w: 7,
-    type: 'service',
-  });
+  // Keep parked vehicles and light poles off through lanes, including at junctions.
+  const lanes = [];
   for (const { p, w } of roads)
     for (let i = 1; i < p.length; i++) {
       const [x, z] = p[i - 1],
         [u, v] = p[i];
-      reserve((x + u) / 2, (z + v) / 2, w + 3, Math.hypot(x - u, z - v), Math.atan2(x - u, z - v));
+      const length = Math.hypot(x - u, z - v);
+      if (!length) continue;
+      reserve((x + u) / 2, (z + v) / 2, w + 3, length, Math.atan2(x - u, z - v));
+      lanes.push((a, b, margin) => {
+        const t = T.MathUtils.clamp(((a - x) * (u - x) + (b - z) * (v - z)) / (length * length), 0, 1);
+        return (a - x - t * (u - x)) ** 2 + (b - z - t * (v - z)) ** 2 < (w / 2 + margin) ** 2;
+      });
     }
   // Illustrated paths tie the front courtyards to nearby roads. They are
   // deliberately kept separate from OSM data and have no routing role.
@@ -164,8 +176,8 @@ export function makeCampus(scene) {
       [-23, -269],
     ],
     [
-      [-55, -220],
-      [-51, -199],
+      [-76, -214],
+      [-76, -189],
       [-43, -189],
     ],
     [
@@ -247,8 +259,8 @@ export function makeCampus(scene) {
       [-220, 556],
     ],
     [
-      [449, 343],
-      [444, 375],
+      [445, 360],
+      [441, 379],
     ],
     [
       [487, -312],
@@ -386,7 +398,28 @@ export function makeCampus(scene) {
       path(oval);
       c.clip();
     }
-    landmark(p, { put, box, cyl, sign, c, palm, shrub, lamp, car, disc, rand });
+    owner = p;
+    const scenery =
+      (fn) =>
+      (...args) => {
+        owner = null;
+        fn(...args);
+        owner = p;
+      };
+    landmark(p, {
+      put,
+      box,
+      cyl,
+      sign,
+      c,
+      palm: scenery(palm),
+      shrub: scenery(shrub),
+      lamp: scenery(lamp),
+      car: scenery(car),
+      disc,
+      rand,
+    });
+    owner = null;
     c.restore();
   }
   frame();
@@ -421,7 +454,25 @@ export function makeCampus(scene) {
       new T.MeshLambertMaterial({ color: choose(['#e4c99d', '#eee1bc', '#d8c4ac']) }),
     );
     mass.castShadow = mass.receiveShadow = true;
-    scene.add(mass);
+    const number = outlines.length + 1;
+    owner = {
+      id: 'outline-' + number,
+      name: 'Campus building ' + number,
+      category: 'Building',
+      x,
+      z,
+      w,
+      d,
+      h,
+      a: 0,
+      note: 'The footprint comes from the campus map. Its name, height and entrance have not been verified. The number identifies it within this preview.',
+      confidence: 'Mapped outline',
+      index: outlines.length,
+      outline: true,
+    };
+    outlines.push(owner);
+    addObject(mass, owner);
+    collision.polygon(polygon);
     for (let i = 0; i < polygon.length; i++) {
       const [u, v] = polygon[i],
         [j, k] = polygon[(i + 1) % polygon.length];
@@ -433,6 +484,7 @@ export function makeCampus(scene) {
           box((u + j) / 2, f, (v + k) / 2, length - 2, 1.5, 0.23, '#637779', a);
     }
   }
+  owner = null;
   // Street planting, vehicles and light poles follow mapped road tangents.
   for (const { p, w } of roads)
     for (let i = 1; i < p.length; i++) {
@@ -450,8 +502,21 @@ export function makeCampus(scene) {
             k = Z - sin(a) * off;
           if (clear(j, k, 1) && rand() < 0.84) tree(j, k, 0.65 + rand() * 0.5, rand() < 0.09);
         }
-        if (w > 4 && l % 40 < 16) lamp(X + cos(a) * (w / 2 + 0.8), Z - sin(a) * (w / 2 + 0.8));
-        if (rand() < 0.09 && w > 5) car(X + cos(a) * 1.6, Z - sin(a) * 1.6, a);
+        const poleX = X + cos(a) * (w / 2 + 0.9),
+          poleZ = Z - sin(a) * (w / 2 + 0.9);
+        if (w > 4 && l % 40 < 16 && !lanes.some((test) => test(poleX, poleZ, 0.55))) lamp(poleX, poleZ);
+        if (rand() < 0.09 && w > 5) {
+          const gate = places.some((p) => p.category === 'Entrance' && Math.hypot(X - p.x, Z - p.z) < 32);
+          const cx = X - cos(a) * (w / 2 + 1.45),
+            cz = Z + sin(a) * (w / 2 + 1.45);
+          if (
+            !gate &&
+            !lanes.some((test) => [-2, 0, 2].some((k) => test(cx + k * sin(a), cz + k * cos(a), 1.2))) &&
+            clear(cx, cz, -0.15)
+          )
+            car(cx, cz, a);
+          else rand(); // Keep the seeded planting sequence independent of parking.
+        }
       }
     }
   // Frame the front of each building without blocking the comparison view.
@@ -492,7 +557,20 @@ export function makeCampus(scene) {
   const tex = new T.CanvasTexture(ground);
   tex.colorSpace = T.SRGBColorSpace;
   tex.anisotropy = 8;
-  const land = new T.Mesh(new T.PlaneGeometry(span, span), new T.MeshLambertMaterial({ map: tex }));
+  // Preserve fine pavement and gravel detail when viewed at eye level.
+  const groundMaterial = new T.MeshLambertMaterial({ map: tex });
+  const grainMap = new T.CanvasTexture(grain);
+  grainMap.wrapS = grainMap.wrapT = T.RepeatWrapping;
+  groundMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.fineGrain = { value: grainMap };
+    shader.fragmentShader =
+      'uniform sampler2D fineGrain;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        '#include <map_fragment>\n diffuseColor.rgb *= 0.88 + 0.24 * texture2D(fineGrain, vMapUv*325.0).r;',
+      );
+  };
+  const land = new T.Mesh(new T.PlaneGeometry(span, span), groundMaterial);
   land.rotation.x = -pi / 2;
   land.position.z = -160;
   land.receiveShadow = true;
@@ -504,13 +582,22 @@ export function makeCampus(scene) {
   horizon.rotation.x = -pi / 2;
   horizon.position.y = -2;
   scene.add(horizon);
-  for (const { shape, ms, colors } of batches.values()) {
+  for (const { shape, owner, ms, colors } of batches.values()) {
     const mesh = new T.InstancedMesh(shapes[shape], material, ms.length / 16);
     for (let i = 0; i < mesh.count; i++) {
       mesh.setMatrixAt(i, temp.fromArray(ms, i * 16));
       mesh.setColorAt(i, col.fromArray(colors, i * 3));
     }
     mesh.castShadow = mesh.receiveShadow = true;
-    scene.add(mesh);
+    addObject(mesh, owner);
   }
+  return {
+    ground,
+    span,
+    outlines,
+    selectable,
+    isolate(place) {
+      for (const item of objects) item.mesh.visible = !place || place === item.place;
+    },
+  };
 }

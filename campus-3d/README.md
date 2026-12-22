@@ -2,7 +2,16 @@
 
 This folder is independent of the existing Leaflet application. Run `npm ci` and `npm run build` here. Open the resulting `campus-3d/index.html` directly in a WebGL 2 browser. It embeds the map, project photographs and Three.js, so it works offline. The generated file is ignored by Git.
 
-The map starts at Central Library. Select **Overview** for the campus, **Places** for the directory, or **Close-up** to compare the façade with the photograph. On a phone tap the search field to browse. Drag to pan, right-drag to orbit, scroll or pinch to zoom, and tap the compass to face north.
+The preview starts in **Orbit 360°** at Central Library. Select **Places** or search to jump to one of 26 destinations. Click an unnamed building directly to inspect its mapped footprint. The numbers assigned to those buildings are preview identifiers.
+
+- **Orbit 360°** locks onto the building. Drag horizontally to rotate, vertically to tilt, and pinch or scroll to zoom. Spin turns the camera continuously. Isolate removes surrounding objects, and Front faces the entrance.
+- **Walk** places the camera at 1.67 m. Tap open ground to walk straight to it, or use WASD, arrow keys or the joystick. Drag to look, turn with Q and E, and hold Shift or toggle Fast to run. A tap does not calculate a detour. Walk around obstructions manually. Reset returns to the selected place.
+- **Fly** lets you move freely. E raises the camera, Q lowers it. You can also hold the on-screen arrows. Switching back to Walk lands on nearby open ground.
+- **Map** restores panning and the 2D/3D toggle. Overview frames the campus. Pan to a spot at a local zoom level and select Walk to explore from there.
+
+The walking model uses ground-level collisions with building footprints, columns, tree trunks and other obstacles. The site is flat and buildings have exteriors only. The small map shows the camera, not a GPS position. `travel.js` contains camera movement, obstacle tests and the local map.
+
+For the optional browser regression test, run `npm run build` and `node preview.test.cjs` in an environment with Playwright and Chrome available. The test opens the built page offline and checks rotation, movement, touch input and mode changes.
 
 ## Scope and accuracy
 
