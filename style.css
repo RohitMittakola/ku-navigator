@@ -36,10 +36,21 @@ html {
 
 #searchInput {
     width: 100%;
+    min-width: 0;
     border: none;
     outline: none;
     font-size: 16px;
     background: transparent;
+}
+
+#open-3d {
+    margin: -6px -12px -6px 8px;
+    padding: 8px 14px;
+    border-radius: 22px;
+    background: #124e42;
+    color: white;
+    text-decoration: none;
+    font-weight: 700;
 }
 
 #search-container:focus-within {
@@ -208,6 +219,8 @@ html {
 }
 
 .splash-content {
+    max-height: 96%;
+    overflow-y: auto;
     background: rgba(255, 255, 255, 0.1);
     padding: 40px 30px;
     border-radius: 20px;
@@ -242,11 +255,22 @@ html {
     font-size: 15px;
 }
 
+.map-choices {
+    display: grid;
+    gap: 12px;
+}
+
+#explore-3d,
 #start-btn {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
     background: #00e5ff;
     color: #1a2a6c;
     border: none;
-    padding: 15px 40px;
+    padding: 15px;
     font-size: 18px;
     font-weight: bold;
     border-radius: 30px;
@@ -254,6 +278,11 @@ html {
     transition: transform 0.2s, box-shadow 0.2s;
 }
 
+#start-btn {
+    background: #ffffffed;
+}
+
+#explore-3d:hover,
 #start-btn:hover {
     transform: scale(1.05);
     box-shadow: 0 5px 20px rgba(0, 229, 255, 0.5);

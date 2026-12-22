@@ -1,6 +1,6 @@
 # KU Navigator · 3D campus study
 
-This folder is independent of the existing Leaflet application. Run `npm ci` and `npm run build` here. Open the resulting `campus-3d/index.html` directly in a WebGL 2 browser. It embeds the map, project photographs and Three.js, so it works offline. The generated file is ignored by Git.
+The [live 3D map](https://rohitmittakola.github.io/ku-navigator/campus-3d/) runs alongside the existing Leaflet application. Run `npm ci` and `npm run build` in this folder. Open the resulting `campus-3d/index.html` in a WebGL 2 browser. It embeds the map, project photographs and Three.js, so it works offline. GitHub Pages serves the static files on `main` directly. Rebuild and commit the generated `index.html` with any changes to the 3D map.
 
 The preview starts in **Orbit 360°** at Central Library. Select **Places** or search to jump to one of 44 destinations. Click an unnamed building directly to inspect its mapped footprint. The numbers assigned to those buildings are preview identifiers.
 

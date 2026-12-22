@@ -619,7 +619,7 @@ export function makeCampus(scene, collision) {
       d,
       h,
       a: 0,
-      note: 'The footprint comes from the campus map. Its name, height and entrance have not been verified. The number identifies it within this preview.',
+      note: 'The footprint comes from the campus map. Its name, height and entrance have not been verified. The number identifies it within this model.',
       confidence: 'Mapped outline',
       index: outlines.length,
       outline: true,

@@ -96,7 +96,7 @@ function showDialog(title, body) {
 $('#brand').onclick = $('#info').onclick = () =>
   showDialog(
     'KU Navigator',
-    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. In Walk, choose Direction beside a search result to keep walking from your current spot. The arrow points straight at the destination. Tap it to turn. It does not plan a route around walls. Enter takes you inside the auditorium, Phule Hostel, Babu Jagjeevan Ram Hostel or Common Mess. Use the same button to cycle through interior viewpoints. Reset returns you to the entrance.</p><em>Design preview only. Building heights, gardens and some positions are estimates. This map is not intended for wayfinding.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). References include KU Navigator photos and Google Maps satellite and place views. Estimated details are described on the place cards.</p>',
+    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. In Walk, choose Direction beside a search result to keep walking from your current spot. The arrow points straight at the destination. Tap it to turn. It does not plan a route around walls. Enter takes you inside the auditorium, Phule Hostel, Babu Jagjeevan Ram Hostel or Common Mess. Use the same button to cycle through interior viewpoints. Reset returns you to the entrance.</p><em>Building heights, gardens and some positions are estimates. Use the 3D model for virtual exploration only. For directions, open <a href="../">KU Navigator</a>.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). References include KU Navigator photos and Google Maps satellite and place views. Estimated details are described on the place cards.</p>',
   );
 $('#close').onclick = () => $('dialog').close();
 $('#details').onclick = $('#photo').onclick = () => {
@@ -253,7 +253,10 @@ let renderer;
 try {
   renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
 } catch (err) {
-  $('#loading').textContent = '3D requires WebGL 2. Open this preview in a hardware-accelerated browser.';
+  document.body.replaceChildren($('#map'));
+  $('#labels').remove();
+  $('#loading').innerHTML =
+    'This browser could not start WebGL 2.<br><a href="../">Return to KU Navigator for the 2D map</a>';
   throw err;
 }
 $('#map').prepend(canvas);

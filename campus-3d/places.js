@@ -208,7 +208,7 @@ const rows = [
     62,
     13,
     null,
-    'A granite ridge between the Health Centre and new PG hostel. The hill contours and summit heights are estimates. The name is a preview label. The boulders and peacocks interpret the local description.',
+    'A granite ridge between the Health Centre and new PG hostel. The hill contours and summit heights are estimates. The name is a descriptive label. The boulders and peacocks interpret the local description.',
     'mountain hill boulder peacock bird nature rocks',
   ],
   [
