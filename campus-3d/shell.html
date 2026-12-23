@@ -10,6 +10,23 @@
 <body>
 <main id="map" aria-label="Interactive Kakatiya University campus">
   <div id="loading" role="status">Building Kakatiya University…</div>
+  <svg id="routeLayer" aria-hidden="true" hidden>
+    <path id="accuracyRing" fill="#2779ff25" stroke="#2366ca80" stroke-width="1.5"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path id="routeEdge" stroke="white" stroke-width="10"/>
+      <path id="routeLine" stroke="#1260e8" stroke-width="6"/>
+    </g>
+    <circle id="roadStart" r="6" fill="white" stroke="#1260e8" stroke-width="3"/>
+    <circle id="roadEnd" r="7" fill="#103d32" stroke="white" stroke-width="3"/>
+    <g id="finishPin">
+      <path d="M0 0V-32h22l-5 8 5 8H0" fill="#124e42" stroke="white" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M0 0V-32h22l-5 8 5 8H0" fill="#a5ee82" stroke="#124e42" stroke-width="3" stroke-linejoin="round"/>
+    </g>
+    <g id="userPoint">
+      <circle r="15" fill="#1260e83a"/>
+      <circle r="10" fill="#1260e8" stroke="white" stroke-width="3.5"/>
+    </g>
+  </svg>
   <div id="labels"></div>
 </main>
 <header>
@@ -26,6 +43,7 @@
     <button data-view="orbit" class="active"><i data-icon="orbit"></i>Orbit 360°</button>
     <button data-view="walk"><i data-icon="walk"></i>Walk</button>
     <button data-view="fly"><i data-icon="fly"></i>Fly</button>
+    <button data-view="gps" title="Use your device location for campus directions"><i data-icon="gps"></i>GPS</button>
   </div>
 </header>
 <section id="directory" class="panel" hidden>
@@ -61,9 +79,27 @@
   <div class="actions">
     <button id="focus"></button>
     <button id="inside" hidden>Enter</button>
-    <button id="all"><i data-icon="map"></i>Overview</button>
+    <button id="routeHere" title="Get walking directions from your device location"><i data-icon="gps"></i>GPS route</button>
   </div>
 </aside>
+<section id="navigation" class="panel" aria-label="Campus GPS" hidden>
+  <div class="gpsTop">
+    <span id="signal"></span>
+    <button id="endGps"><i data-icon="close"></i>Stop GPS</button>
+  </div>
+  <button id="destination"><span>Choose destination</span><i data-icon="forward"></i></button>
+  <div role="status">
+    <strong id="nextStep"></strong>
+    <div id="distanceLeft"></div>
+  </div>
+  <div class="gpsActions">
+    <button id="recenter"><i data-icon="gps"></i>Recenter</button>
+    <button id="fitRoute"><i data-icon="fit"></i>Full route</button>
+    <button id="fromGate">Preview from Main Gate</button>
+    <button id="retryGps">Use GPS</button>
+  </div>
+  <small id="routeNote">Routes are approximate. Follow campus signs and access rules.</small>
+</section>
 <section id="angles" class="panel" aria-label="Building controls">
   <div><button id="spin" title="Toggle automatic rotation"><i data-icon="orbit"></i>Spin</button>
     <button id="solo" title="Hide surrounding buildings and trees"><i data-icon="cube"></i>Isolate</button>

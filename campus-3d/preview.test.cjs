@@ -8,7 +8,7 @@ async function checkRoads(page) {
   const scene = buildSync({
     stdin: {
       contents:
-        "export {places} from './places.js'; export {viewpoints,floorHeight} from './interiors.js';export {makeCampus} from './model.js'; export {makeCollision} from './travel.js';",
+        "export {places} from './places.js'; export {viewpoints,floorHeight} from './interiors.js';export {makeCampus} from './model.js'; export {makeCollision} from './travel.js'; export * from './routing.js'; export { default as plan } from './plan.json';",
       resolveDir: __dirname,
     },
     bundle: true,
@@ -19,7 +19,43 @@ async function checkRoads(page) {
   await page.addScriptTag({ content: scene.outputFiles[0].text });
   const blocked = await page.evaluate(() => {
     const collision = roadTests.makeCollision();
-    const { roads, terrain } = roadTests.makeCampus({ add() {} }, collision);
+    const { roads, terrain, outlines, canalPath } = roadTests.makeCampus({ add() {} }, collision);
+    const network = roadTests.createNetwork(roads, roadTests.plan.roads.length, canalPath);
+    const mainGate = roadTests.projectFix({ latitude: 18.02157, longitude: 79.557421 });
+    const gate2 = roadTests.projectFix({ latitude: 18.026536, longitude: 79.545967 });
+    const byId = (id) => roadTests.places.find((p) => p.id === id);
+    if (
+      roadTests.distance(mainGate, roadTests.approach(byId('gate1'))) > 15 ||
+      roadTests.distance(gate2, roadTests.approach(byId('gate2'))) > 20
+    )
+      throw Error('Gate coordinate mismatch');
+    for (const place of [...roadTests.places, ...outlines]) {
+      const to = network.to(place);
+      for (const from of [mainGate, gate2]) {
+        const route = to(from);
+        if (
+          !route ||
+          !Number.isFinite(route.length) ||
+          route.startGap > 20 ||
+          route.endGap > (place.outline ? 180 : 80)
+        )
+          throw Error('Missing route for ' + place.name);
+        if (to(route.points.at(-1)).length > 0.01) throw Error('Bad route endpoint for ' + place.name);
+      }
+    }
+    const toLibrary = network.to(byId('library'));
+    const libraryRoute = toLibrary(mainGate);
+    if (roadTests.directions(libraryRoute.points).turn !== 'left') throw Error('Missed gate fork');
+    let lastDistance = Infinity;
+    for (const point of libraryRoute.points) {
+      const remaining = toLibrary(point).length;
+      if (remaining > lastDistance + 0.01) throw Error('Route goes backwards');
+      lastDistance = remaining;
+    }
+    const crossing = network.to(byId('engineering'))(mainGate);
+    if (!crossing.estimated || !crossing.points.some(([x, z]) => x === 807.2 && z === -684.4))
+      throw Error('KUCET route must take the bridge and mark estimated roads');
+    console.log('Route checks passed for both gates');
     const hits = [];
     for (const [index, { p }] of roads.entries()) {
       for (let j = 1; j < p.length; j++) {
@@ -69,9 +105,10 @@ async function checkRoads(page) {
     route('canal', 0, 33, 0, -36);
     for (const [id, presets] of Object.entries(roadTests.viewpoints))
       for (const [, x, z] of presets) route(id, x, z, x, z);
-    return hits;
+    return { hits, total: roadTests.places.length + outlines.length };
   });
-  assert.deepEqual(blocked, [], 'The centre of each drive should be walkable');
+  assert.deepEqual(blocked.hits, [], 'The centre of each drive should be walkable');
+  console.log('Routes from both gates passed for ' + blocked.total + ' destinations.');
 }
 const url = pathToFileURL(join(__dirname, 'index.html')).href;
 (async () => {

@@ -200,7 +200,17 @@ if (searchInput) {
 // ==========================================
 // 6. REAL-TIME GPS TRACKING
 // ==========================================
-map.locate({ setView: false, maxZoom: 16, watch: true, enableHighAccuracy: true });
+// Leave the welcome screen and virtual tours free of location prompts.
+function startMapLocation() {
+    map.locate({ setView: false, maxZoom: 16, watch: true, enableHighAccuracy: true });
+}
+
+window.addEventListener('pagehide', () => map.stopLocate());
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted && document.getElementById('splash-screen').classList.contains('hide-splash')) {
+        startMapLocation();
+    }
+});
 
 map.on('locationfound', function (e) {
     if (!userLocationMarker) {
@@ -341,6 +351,7 @@ const startBtn = document.getElementById('start-btn');
 if (startBtn) {
     startBtn.addEventListener('click', function () {
         document.getElementById('splash-screen').classList.add('hide-splash');
+        startMapLocation();
         resetIdleTimer();
 
         ['mousemove', 'mousedown', 'keypress', 'touchstart', 'scroll', 'click'].forEach(evt =>

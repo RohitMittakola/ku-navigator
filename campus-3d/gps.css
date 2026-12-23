@@ -1,0 +1,210 @@
+/* Device navigation shares the camera with Map, not the virtual walker. */
+[data-view='gps'] .pin {
+  transition: none;
+}
+[data-view='gps'] :is(#card, .turns, #overview) {
+  display: none;
+}
+#routeHere {
+  background: #ddf0f9;
+  color: #104c86;
+  white-space: nowrap;
+}
+#routeHere:hover {
+  background: #c7e6f8;
+}
+#routeHere svg {
+  width: 17px;
+}
+#views [data-view='gps']:not(.active) {
+  color: #175897;
+}
+#routeLayer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+#navigation {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  width: min(404px, 100vw - 24px);
+  padding: 10px 16px 14px;
+  max-height: calc(100dvh - 132px);
+  overflow: auto;
+}
+.gpsTop,
+.gpsActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+#signal {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 680;
+  color: #49675c;
+}
+#signal:before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+[data-state='live'] #signal {
+  color: #125eca;
+}
+[data-state='warning'] #signal {
+  color: #98451c;
+}
+#endGps {
+  font-size: 13px;
+  min-height: 34px;
+  gap: 3px;
+  padding: 0 6px;
+  color: #973923;
+}
+#endGps svg {
+  width: 16px;
+}
+#destination {
+  width: 100%;
+  min-height: 39px;
+  text-align: left;
+  justify-content: space-between;
+  padding: 4px 0;
+  font-size: 19px;
+  color: var(--pine);
+  line-height: 1.15;
+}
+#destination span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#navigation [role='status'] {
+  font-size: 14px;
+  line-height: 1.35;
+  margin: 4px 0 10px;
+}
+#distanceLeft {
+  font-size: 13px;
+  color: #405f58;
+  margin-top: 3px;
+}
+.gpsActions button {
+  flex: 1;
+  min-height: 39px;
+  padding: 5px 8px;
+  font-size: 14px;
+  background: #ebf0e8;
+}
+.gpsActions #recenter,
+.gpsActions #fromGate {
+  background: var(--pine);
+  color: white;
+  flex: 1.3;
+}
+.gpsActions button:hover {
+  filter: brightness(0.93);
+}
+#routeNote {
+  font-size: 11px;
+  letter-spacing: 0;
+  margin-top: 8px;
+}
+@media (min-width: 981px) and (max-width: 1230px) {
+  #browse,
+  kbd {
+    display: none;
+  }
+  #views button {
+    padding: 0 9px;
+  }
+}
+@media (max-width: 980px) {
+  #views button {
+    padding: 0 7px;
+  }
+  #views button i {
+    display: none;
+  }
+}
+@media (max-width: 780px) {
+  #views button {
+    font-size: 13px;
+    padding: 0 5px;
+  }
+  #views button i {
+    display: inline-flex;
+  }
+  #navigation {
+    padding: 7px 13px 10px;
+    bottom: 26px;
+    max-height: calc(100dvh - 172px);
+  }
+  [data-view='gps'] nav {
+    gap: 7px;
+  }
+  [data-view='gps'] #info {
+    display: none;
+  }
+  #destination {
+    font-size: 17px;
+  }
+  #routeNote {
+    margin-top: 6px;
+  }
+}
+@media (max-width: 419px) {
+  #views button i,
+  #routeHere i {
+    display: none;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .actions button {
+    font-size: 13px;
+  }
+}
+@media (max-height: 555px) {
+  #views button {
+    padding: 0 5px;
+  }
+  #views button i {
+    display: none;
+  }
+  #navigation {
+    left: var(--edge);
+    transform: none;
+    width: min(315px, 43vw);
+    max-height: calc(100dvh - 106px);
+    padding: 5px 10px 8px;
+    bottom: 24px;
+  }
+  .gpsActions button,
+  #navigation [role='status'],
+  #distanceLeft,
+  #signal,
+  #endGps {
+    font-size: 12px;
+  }
+  .gpsActions button,
+  #destination {
+    min-height: 32px;
+  }
+  #routeHere i,
+  .gpsActions i {
+    display: none;
+  }
+}

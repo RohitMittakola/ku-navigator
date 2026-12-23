@@ -1,3 +1,4 @@
+import { makeGps } from './gps.js';
 import { viewpoints } from './interiors.js';
 import { skyLight } from './surfaces.js';
 import * as T from 'three';
@@ -8,6 +9,7 @@ import { makeCampus } from './model.js';
 
 const $ = (s) => document.querySelector(s);
 const icons = {
+  gps: 'M12 1v4m0 14v4M1 12h4m14 0h4M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   walk: 'M14 5a1.6 1.6 0 1 1 0-3.2A1.6 1.6 0 1 1 14 5ZM6 13l1-4 5-2 4 5 4 1M12 7l-2 7 5 3 1 5M10 14l-2 5-4 2',
   orbit: 'M20 7c5 3-1 8-8 9S0 15 2 11l3-3M5 4v4H1M17 18a7 7 0 1 1 1-11M9 19a7 7 0 0 0 8-1',
   fly: 'M3 10 21 3l-7 18-3-8-8-3ZM11 13l10-10',
@@ -96,7 +98,7 @@ function showDialog(title, body) {
 $('#brand').onclick = $('#info').onclick = () =>
   showDialog(
     'KU Navigator',
-    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. In Walk, choose Direction beside a search result to keep walking from your current spot. The arrow points straight at the destination. Tap it to turn. It does not plan a route around walls. Enter takes you inside the auditorium, Phule Hostel, Babu Jagjeevan Ram Hostel or Common Mess. Use the same button to cycle through interior viewpoints. Reset returns you to the entrance.</p><em>Building heights, gardens and some positions are estimates. Use the 3D model for virtual exploration only. For directions, open <a href="../">KU Navigator</a>.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). References include KU Navigator photos and Google Maps satellite and place views. Estimated details are described on the place cards.</p>',
+    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. In Walk, choose Direction beside a search result to keep walking from your current spot. The arrow points straight at the destination. Tap it to turn. It does not plan a route around walls. Enter takes you inside the auditorium, Phule Hostel, Babu Jagjeevan Ram Hostel or Common Mess. Use the same button to cycle through interior viewpoints. Reset returns you to the entrance.</p><em>GPS uses your device location only while GPS mode is open. The blue dot shows your fix and the circle shows its accuracy. Choose a destination to follow the blue line to a nearby road. The flag marks the building. Tap Recenter to follow your location again after panning. Stop GPS ends tracking. KU Navigator calculates routes on this device without saving or sending your location. Building positions and access roads are estimates. Check campus signs and use permitted paths.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). References include KU Navigator photos and Google Maps satellite and place views. Estimated details are described on the place cards.</p>',
   );
 $('#close').onclick = () => $('dialog').close();
 $('#details').onclick = $('#photo').onclick = () => {
@@ -154,7 +156,8 @@ function directory() {
     .replace(/\b(ku|kakatiya|university|dept|department|of|and)\b|[&.,-]/g, ' ')
     .trim()
     .split(/\s+/);
-  const matches = places.filter(
+  const results = view === 'gps' ? [...places, ...campus.outlines] : places;
+  const matches = results.filter(
     (p) =>
       (filter === 'All' || p.category === filter) &&
       q.every((s) => [p.name, p.keywords, p.category].join(' ').toLowerCase().includes(s)),
@@ -308,7 +311,7 @@ function resize() {
 }
 function projectPins() {
   const used = [];
-  const boxes = [$('header'), $('nav'), $('#card'), $('#info'), $('#angles')]
+  const boxes = [$('header'), $('nav'), $('#navigation'), $('#card'), $('#info'), $('#angles')]
     .filter((el) => el.offsetHeight)
     .map((el) => el.getBoundingClientRect());
   const points = places
@@ -335,12 +338,14 @@ function projectPins() {
       t = y - height - 19;
     const space = active ? 3 : small() ? 10 : 12;
     const visible =
+      !(view === 'gps' && active) &&
       z > -1 &&
       z < 1 &&
       l > 4 &&
       r < innerWidth - 4 &&
       t > 5 &&
       y < innerHeight - 20 &&
+      (view !== 'gps' || !gps.overlapsRoute(l, r, t, y)) &&
       !boxes.some((b) => l < b.right + 5 && r > b.left - 5 && t < b.bottom + 5 && y > b.top - 5) &&
       !used.some((b) => l < b.r + space && r > b.l - space && t < b.y + space && y > b.t - space) &&
       used.length < (small() ? 7 : 13);
@@ -361,6 +366,7 @@ function draw() {
   $('#degrees').textContent = Math.round(90 - controls.getPolarAngle() / rad) + '°';
   $('#elevation').value = Math.round(90 - controls.getPolarAngle() / rad);
   paint(camera, controls.getAzimuthalAngle(), controls.target, d);
+  if (view === 'gps') gps.project();
   if (!solo) projectPins();
 }
 function paint(active, yaw, center = active.position, d = 75) {
@@ -434,6 +440,7 @@ function isolate(value) {
 function setView(next, plan = false) {
   stopMotion();
   dismiss();
+  if (view === 'gps' && next !== 'gps') gps.stop();
   view = next;
   flat = plan;
   const orbit = view === 'orbit';
@@ -494,6 +501,13 @@ function focusPlace(p, instant = false) {
   );
 }
 function select(p, detail = false) {
+  if (view === 'gps') {
+    selected = p;
+    $('#search').value = '';
+    dismiss();
+    gps.select(p);
+    return;
+  }
   const different = p !== selected;
   selected = p;
   closeup = detail;
@@ -518,7 +532,18 @@ function overview() {
     instant,
   );
 }
+function startGps(place) {
+  selected = place;
+  closeup = false;
+  setView('gps');
+  move(
+    { x: 40, y: 0, z: -235, d: Math.min(9000, Math.max(2670, 3450 / camera.aspect)), a: 0, tilt: 0.35 },
+    true,
+  );
+  gps.start(place);
+}
 function changeView(next) {
+  if (next === 'gps') return startGps(null);
   const roaming = isTravel();
   const origin = roaming ? travel.position.clone() : controls.target.clone();
   const yaw = roaming ? travel.yaw : controls.getAzimuthalAngle();
@@ -588,7 +613,8 @@ $('#focus').onclick = () => {
   }
   select(selected, !closeup);
 };
-$('#all').onclick = $('#overview').onclick = overview;
+$('#routeHere').onclick = () => startGps(selected);
+$('#overview').onclick = overview;
 $('#north').onclick = () => (isTravel() ? travel.north() : move({ a: 0 }));
 $('#left').onclick = () => move({ a: state().a - 0.51 });
 $('#right').onclick = () => move({ a: state().a + 0.51 });
@@ -636,6 +662,7 @@ controls.addEventListener('start', () => {
   stopMotion();
   dismiss();
   // A drag can interrupt a flight between two landmarks. Keep the new orbit centred.
+  if (view === 'gps') gps.pan();
   if (view === 'orbit' && Math.hypot(controls.target.x - selected.x, controls.target.z - selected.z) > 0.1)
     focusPlace(selected, true);
 });
@@ -648,7 +675,7 @@ canvas.addEventListener('click', (e) => {
   const hit = ray.intersectObjects(campus.selectable, false)[0];
   if (hit) {
     const place = hit.object.userData.place;
-    if (place.outline) {
+    if (place.outline && view !== 'gps') {
       selected = place;
       closeup = false;
       setView('orbit');
@@ -669,6 +696,7 @@ canvas.addEventListener('click', (e) => {
 window.addEventListener('resize', () => {
   const portrait = camera.aspect < 1;
   resize();
+  if (view === 'gps') return gps.resize();
   if (isTravel()) travel.resize();
   else if (portrait !== camera.aspect < 1 && selected && view === 'orbit') focusPlace(selected, true);
   else draw();
@@ -677,6 +705,21 @@ document.addEventListener('visibilitychange', stopMotion);
 const collision = makeCollision();
 const campus = makeCampus(scene, collision);
 const travel = makeTravel(canvas, collision, campus, paint, dismiss, scene);
+const gps = makeGps(campus, {
+  camera,
+  draw,
+  move,
+  state,
+  choose: () => {
+    filter = 'All';
+    $('#search').value = '';
+    directory();
+  },
+  exit: () => {
+    setView('map');
+    draw();
+  },
+});
 const skyGeo = new T.SphereGeometry(1400, 40, 48);
 const colors = [];
 const haze = new T.Color('#e2eddc'),

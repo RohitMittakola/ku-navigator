@@ -793,6 +793,7 @@ export function makeCampus(scene, collision) {
     span,
     outlines,
     roads,
+    canalPath,
     selectable,
     isolate(place) {
       for (const item of objects) item.mesh.visible = !place || place === item.place;

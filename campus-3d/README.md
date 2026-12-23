@@ -2,7 +2,7 @@
 
 The [live 3D map](https://rohitmittakola.github.io/ku-navigator/campus-3d/) runs alongside the existing Leaflet application. Run `npm ci` and `npm run build` in this folder. Open the resulting `campus-3d/index.html` in a WebGL 2 browser. It embeds the map, project photographs and Three.js, so it works offline. GitHub Pages serves the static files on `main` directly. Rebuild and commit the generated `index.html` with any changes to the 3D map.
 
-The preview starts in **Orbit 360°** at Central Library. Select **Places** or search to jump to one of 44 destinations. Click an unnamed building directly to inspect its mapped footprint. The numbers assigned to those buildings are preview identifiers.
+The map starts in **Orbit 360°** at Central Library. Select **Places** or search to jump to one of 44 named destinations. Click an unnamed building directly to inspect its mapped footprint. The numbers assigned to those buildings are model identifiers.
 
 - **Orbit 360°** locks onto the building. Drag horizontally to rotate, vertically to tilt, and pinch or scroll to zoom. Spin turns the camera continuously. Isolate removes surrounding objects, and Front faces the entrance.
 - **Walk** places the camera at 1.67 m. Tap open ground to walk straight to it, or use WASD, arrow keys or the joystick. Drag to look, turn with Q and E, and hold Shift or toggle Fast to run. A tap does not calculate a detour. Walk around obstructions manually. Reset returns to the selected place.
@@ -15,9 +15,19 @@ The walking model uses ground-level collisions with building footprints, columns
 
 For the optional browser regression test, run `npm run build` and `node preview.test.cjs` in an environment with Playwright and Chrome available. The test opens the built page offline and checks rotation, movement, touch input and mode changes. It also checks each drive centreline at half-metre intervals against the same obstacles used by Walk, and verifies the entrance paths, indoor viewpoints and bridge. The view can turn from Informatics to its bus stop.
 
+## Live GPS
+
+On campus, tap **GPS** and allow location access. Pick a destination from the directory, search for a name or building number, or tap a building. You can also choose **GPS route** on a place card. The blue dot shows the device position, the circle shows reported accuracy and the blue line follows the road network. The last dark dot is the end of the mapped route. The flag marks the destination. Check campus signs for the remaining approach. **Full route** frames the route. **Recenter** resumes automatic following after you pan. **Stop GPS** or switching modes ends tracking.
+
+The browser needs HTTPS and location services. The 3D page requests location only in GPS mode. It uses the browser's location updates and calculates routes locally. It does not save a track or send coordinates to a routing service. If you are outside the map or deny access, **Preview from Main Gate** lets you try a route with tracking turned off.
+
+`gps.js` manages the location watch, directions and projected overlay. It pauses guidance for readings over 30 seconds old, uncertainty above 50 m or a starting point more than 90 m from a connected road. `routing.js` converts each fresh fix to the local coordinate system and finds a route using a shortest-path tree rooted at the destination road segment. The network uses connected residential roads, service roads, tracks and paths, including estimated drives at Phule Hostel and KUCET. The estimate of walking time assumes 75 m per minute on the route. The app has no live gate, closure or accessibility information.
+
+After building, run `node gps.test.cjs` with Chrome and Playwright installed for offline browser tests with simulated locations. The route checks in `node preview.test.cjs` cover both gates, all destinations and the canal crossing.
+
 ## Scope and accuracy
 
-This is a visual study. Do not use the positions or pathways for navigation. The ground dimensions and road geometry have map references. The building heights, architectural proportions, back walls, trees, signs, parking, planting, paths and track markings are artistic estimates. Campus survey data would be needed for routing.
+The GPS routes are approximate outdoor guides. Some roads end well short of the destination. Entrance locations and pedestrian access have not been field verified. Follow local signs and access rules. The ground dimensions and road geometry have map references. The building heights, architectural proportions, back walls, trees, signs, parking, planting, paths and track markings are artistic estimates.
 
 - [OpenStreetMap campus boundary](https://www.openstreetmap.org/way/280429445) and [University Ground](https://www.openstreetmap.org/way/285907948) anchor the layout. The positions for Commerce, Indoor Stadium and Administration follow the mapped campus features where the original pins diverge. Other positions are estimates and are identified in the model notes. The VC office is grouped with Administration.
 - The project photos in `../image` are the primary façade references. The mobile library photo shows pink bands, an accessible ramp and perforated screens. The [university photo gallery](https://www.sdlceku.co.in/photogallery.php) and [exterior reference](https://www.getmyuni.com/articles/ku-revaluation-results) informed the library study. The garden and palms are illustrative.
