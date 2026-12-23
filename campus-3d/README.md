@@ -15,6 +15,15 @@ The walking model uses ground-level collisions with building footprints, columns
 
 For the optional browser regression test, run `npm run build` and `node preview.test.cjs` in an environment with Playwright and Chrome available. The test opens the built page offline and checks rotation, movement, touch input and mode changes. It also checks each drive centreline at half-metre intervals against the same obstacles used by Walk, and verifies the entrance paths, indoor viewpoints and bridge. The view can turn from Informatics to its bus stop.
 
+## A Day at KU
+
+Open [the game](./day.html) directly or select **Play** on the welcome screen or in Orbit view. This single-player story uses the campus model, fictional students and illustrative rooms. It has no live GPS component. The sequence runs from 5:45 AM to 7:30 PM, advancing as you finish each activity. The stack exercises draw on the [KU MCA syllabus](https://kakatiya.ac.in/web/course/complete_MCA_2025-26_SYLLABUS.pdf#page=12).
+
+- Walk with WASD, arrow keys or the touch stick. Use Shift or Run to sprint. Drag to look. E or the action button follows a path and interacts when in range. Short ride covers longer trips. It leaves the activities for you to finish.
+- J opens **My day** for your ID, timetable, album and study breaks. M opens the map outside. Escape pauses. Gear is optional. The two library tasks award 75 XP each. Correct first attempts in class and lab each add 15 XP. The maximum is 730 XP.
+- The local save holds your chosen name, game position, progress and in-game snapshots until you finish or reset. Download postcards before leaving the results screen. Your best score, sprint record and sound preference persist on this device when browser storage is available.
+- The game uses a custom Three.js character rig and Tween.js for poses. The game and map share campus geometry and routing. Run `npm run build` after editing either. Commit both generated HTML files alongside the sources. With Chrome and Playwright available, run `node day.test.cjs` and `node day.test.cjs --mobile --perfect` to exercise two complete offline playthroughs.
+
 ## Live GPS
 
 On campus, tap **GPS** and allow location access. Pick a destination from the directory, search for a name or building number, or tap a building. You can also choose **GPS route** on a place card. The blue dot shows the device position, the circle shows reported accuracy and the blue line follows the road network. The last dark dot is the end of the mapped route. The flag marks the destination. Check campus signs for the remaining approach. **Full route** frames the route. **Recenter** resumes automatic following after you pan. **Stop GPS** or switching modes ends tracking.

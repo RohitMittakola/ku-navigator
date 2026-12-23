@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@tweenjs/tween.js": "25.0.0",
     "esbuild": "0.28.2",
     "three": "0.188.0"
   },
