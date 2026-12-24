@@ -261,7 +261,6 @@ html {
 }
 
 #explore-3d,
-#play-day,
 #start-btn {
     display: flex;
     justify-content: center;
@@ -283,12 +282,7 @@ html {
     background: #ffffffed;
 }
 
-#play-day {
-    background: #ffcf56;
-}
-
 #explore-3d:hover,
-#play-day:hover,
 #start-btn:hover {
     transform: scale(1.05);
     box-shadow: 0 5px 20px rgba(0, 229, 255, 0.5);

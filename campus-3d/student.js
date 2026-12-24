@@ -56,23 +56,138 @@ export function pack(g, x, y, z) {
   soft(b, 0, 0.298, 0, 0.12, 0.019, 0.038, 0x131e29);
   return b;
 }
-export function student(parent, index = 0) {
+// Both the character cards and the online scene use this exact rig.
+let checks;
+function plaid() {
+  if (checks) return checks;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#b94735';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let j = 0; j < 2; j++) {
+    ctx.fillStyle = '#112134cb';
+    ctx.fillRect(12, 0, 50, 128);
+    ctx.fillStyle = '#ffdb9bc5';
+    ctx.fillRect(29, 0, 5, 128);
+    ctx.fillRect(39, 0, 3, 128);
+    ctx.fillStyle = '#341e33';
+    ctx.fillRect(90, 0, 5, 128);
+    ctx.translate(128, 0);
+    ctx.rotate(Math.PI / 2);
+  }
+  checks = new T.CanvasTexture(c);
+  checks.colorSpace = T.SRGBColorSpace;
+  checks.wrapS = checks.wrapT = T.RepeatWrapping;
+  checks.repeat.set(3.5, 4.5);
+  checks.anisotropy = 4;
+  return checks;
+}
+const hemGeo = new T.CylinderGeometry(0.46, 0.64, 1, 26);
+const fabrics = new Map(),
+  shadowGeometry = new T.CircleGeometry(1, 32);
+const shadowMaterial = new T.MeshBasicMaterial({
+  color: 0x241823,
+  transparent: true,
+  opacity: 0.24,
+  depthWrite: false,
+});
+// Shape the front of the chunni as a folded strip from shoulder to shoulder.
+function drape() {
+  const vertices = [],
+    colors = [],
+    indices = [],
+    coral = new T.Color(0xe95247),
+    gold = new T.Color(0xffca69);
+  const rows = 15;
+  for (let i = 0; i <= 36; i++) {
+    const a = (i / 36 - 0.5) * Math.PI;
+    for (let j = 0; j < rows; j++) {
+      const t = j / (rows - 1),
+        fold = Math.sin(t * 15 + Math.cos(a) * 0.8) * 0.008;
+      const depth = 0.11 + (0.086 + 0.044 * t + fold) * Math.cos(a);
+      vertices.push(
+        (0.165 + t * 0.094) * Math.sin(a),
+        0.65 - 0.04 * t - (0.13 + 0.102 * t) * Math.cos(a),
+        depth,
+      );
+      colors.push(...(j >= rows - 2 ? gold : coral).toArray());
+      if (i && j) {
+        const k = i * rows + j;
+        indices.push(k - rows - 1, k - rows, k, k - rows - 1, k, k - 1);
+      }
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return new T.Mesh(
+    g,
+    new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true, roughness: 0.9 }),
+  );
+}
+const drapedFabric = drape();
+export function student(parent, look = 'checks') {
+  const female = look === 'kurti',
+    index = female ? 2 : 0;
   const root = node(parent),
     rig = node(root, 0, 0.91, 0),
     chest = node(rig),
     head = node(chest, 0, 0.742, 0.02);
-  const skin = [0xb86c42, 0x8e5034, 0xd68a57][index],
+  const skin = female ? 0xf3b78a : 0xbe774e,
     hair = 0x201d26,
-    pants = [0x263551, 0x314643, 0x393144][index];
-  const shirt = new T.MeshStandardMaterial({ color: [0x247e86, 0xd76642, 0x6b5ca3][index] });
+    pants = female ? 0xffe5be : 0x263551;
+  if (!fabrics.has(look))
+    fabrics.set(look, new T.MeshStandardMaterial(female ? { color: 0x007773 } : { map: plaid() }));
+  const shirt = fabrics.get(look);
   const dress = (m) => (m.material = shirt);
   const gear = node(chest),
     lanyard = node(chest),
     sides = [];
-  soft(rig, 0, 0.02, 0, 0.402, 0.224, 0.29, pants);
+  soft(rig, 0, 0.02, 0, 0.402, 0.224, 0.29, female ? 0x007773 : pants);
   dress(soft(chest, 0, 0.33, 0, 0.48, 0.614, 0.304, 0xffffff));
   dress(oval(chest, 0, 0.547, 0, 0.551, 0.238, 0.34, 0xffffff));
-  soft(chest, 0, 0.093, 0, 0.472, 0.038, 0.315, 0xffd471);
+  const braid = node(head, 0, 0.1, -0.12),
+    scarf = node(chest),
+    skirt = node(rig, 0, 0.115, 0);
+  if (female) {
+    // A flared kurti, woven gold border, and two lengths of contrasting chunni.
+    const teal = 0x007773,
+      gold = 0xffca69,
+      cloth = 0xe95247;
+    mesh(skirt, hemGeo, 0, -0.231, 0, 0.532, 0.5, 0.374, teal);
+    tube(skirt, 0, -0.475, 0, 0.702, 0.027, 0.492, gold);
+    tube(skirt, 0, -0.429, 0, 0.68, 0.011, 0.476, gold);
+    for (let i = 0; i < 6; i++) oval(chest, 0, 0.53 - i * 0.066, 0.16, 0.027, 0.027, 0.018, gold);
+    chest.add(drapedFabric.clone());
+    scarf.position.y = 0.61;
+    for (const s of [-1, 1]) {
+      oval(chest, 0.198 * s, 0.606, -0.002, 0.149, 0.112, 0.375, cloth);
+      const tail = node(scarf, 0.181 * s, 0, -0.178);
+      tail.rotation.z = s * 0.061;
+      const len = s > 0 ? 1.07 : 0.83;
+      soft(tail, 0, -len / 2, 0, 0.144, len, 0.054, cloth);
+      for (let j = 0; j < 2; j++) box(tail, 0, -len + 0.032 + j * 0.045, 0, 0.15, 0.015, 0.056, gold);
+      box(tail, 0.063 * s, -len / 2, -0.026, 0.011, len, 0.01, gold);
+      oval(head, 0.182 * s, 0.035, 0.042, 0.027, 0.051, 0.031, gold);
+      oval(head, 0.185 * s, 0.005, 0.042, 0.056, 0.03, 0.053, gold);
+      oval(head, 0.185 * s, -0.012, 0.042, 0.021, 0.024, 0.023, 0xfff5dc);
+    }
+    oval(head, 0, 0.152, 0.169, 0.014, 0.015, 0.012, 0xab233a);
+    oval(head, 0, 0.164, -0.12, 0.392, 0.45, 0.202, hair);
+    for (let i = 0; i < 9; i++) {
+      const width = 0.174 - i * 0.009;
+      oval(braid, i % 2 ? 0.015 : -0.015, -i * 0.076, -0.12, width, 0.154, width, hair);
+    }
+    tube(braid, 0, -0.58, -0.12, 0.105, 0.044, 0.1, cloth);
+  } else {
+    soft(chest, 0, 0.12, 0.155, 0.47, 0.03, 0.024, 0x452f30);
+    for (let i = 0; i < 5; i++) oval(chest, 0, 0.55 - i * 0.089, 0.167, 0.023, 0.023, 0.017, 0xfff1d9);
+    for (const s of [-1, 1])
+      soft(chest, s * 0.086, 0.589, 0.142, 0.138, 0.093, 0.05, 0x273448).rotation.z = s * 0.49;
+  }
   tube(chest, 0, 0.657, 0, 0.178, 0.19, 0.165, skin);
   tube(chest, 0, 0.639, 0, 0.24, 0.039, 0.21, 0xfde7b7);
   // The face looks down local +Z. All rotation pivots are at joints.
@@ -81,23 +196,29 @@ export function student(parent, index = 0) {
   oval(head, 0, 0.062, 0.184, 0.055, 0.063, 0.046, skin);
   oval(head, 0, -0.007, 0.169, 0.091, 0.014, 0.01, 0x642f24);
   oval(head, 0, 0.223, -0.028, 0.406, 0.307, 0.382, hair);
-  for (let k = 0; k < 9; k++) {
-    const x = (k - 4) * 0.04;
-    oval(
-      head,
-      x,
-      0.247 + 0.033 * Math.cos(k * 1.4),
-      0.092,
-      0.11,
-      0.125 + 0.018 * Math.sin(k),
-      0.167,
-      hair,
-    ).rotation.z = -0.38;
-  }
-  if (index === 2) oval(head, 0, 0.18, -0.192, 0.215, 0.223, 0.197, hair);
+  if (female) {
+    for (const s of [-1, 1]) {
+      oval(head, s * 0.095, 0.246, 0.109, 0.211, 0.14, 0.149, hair).rotation.z = -s * 0.32;
+      oval(head, s * 0.165, 0.151, 0.065, 0.055, 0.176, 0.119, hair).rotation.z = -s * 0.08;
+    }
+  } else
+    for (let k = 0; k < 9; k++) {
+      const x = (k - 4) * 0.04;
+      oval(
+        head,
+        x,
+        0.247 + 0.033 * Math.cos(k * 1.4),
+        0.092,
+        0.11,
+        0.125 + 0.018 * Math.sin(k),
+        0.167,
+        hair,
+      ).rotation.z = -0.38;
+    }
+
   const bag = pack(gear, 0, 0.357, -0.202);
   bag.rotation.y = Math.PI;
-  const book = soft(gear, 0.265, 0.163, 0.046, 0.066, 0.284, 0.21, 0xd74f3d);
+  const book = soft(gear, 0.218, 0.146, 0.153, 0.066, 0.284, 0.21, 0xd74f3d);
   soft(book, 0, 0, 0.5, 0.78, 0.91, 0.035, 0xfef1ce);
   const pen = tube(gear, -0.143, 0.428, 0.166, 0.016, 0.127, 0.016, 0x12244c);
   soft(pen, 0, 0.39, 0, 1.16, 0.25, 1.2, 0xffe9b4);
@@ -110,12 +231,7 @@ export function student(parent, index = 0) {
     oval(head, s * 0.072, 0.109, 0.177, 0.009, 0.01, 0.006, 0xfff5da);
     soft(head, s * 0.075, 0.154, 0.159, 0.077, 0.017, 0.016, hair).rotation.z = s * 0.08;
     oval(head, s * 0.154, 0.153, -0.042, 0.069, 0.2, 0.215, hair);
-    if (index === 1) {
-      const glasses = new T.Mesh(new T.TorusGeometry(0.055, 0.007, 6, 20), materials.get(hair));
-      glasses.position.set(s * 0.072, 0.106, 0.189);
-      head.add(glasses);
-      box(head, 0, 0.114, 0.19, 0.042, 0.012, 0.01, hair);
-    }
+
     soft(bag, s * 0.164, 0.018, -0.208, 0.064, 0.514, 0.4, 0x183348).rotation.z = -s * 0.055;
     soft(lanyard, s * 0.052, 0.487, 0.162, 0.018, 0.281, 0.019, 0x2255be).rotation.z = -s * 0.34;
     const thigh = node(rig, 0.109 * s, 0, 0),
@@ -131,7 +247,9 @@ export function student(parent, index = 0) {
       elbow = node(arm, 0, -0.318, 0);
     arm.rotation.z = s * 0.087;
     dress(soft(arm, 0, -0.083, 0, 0.16, 0.274, 0.194, 0xffffff));
-    soft(arm, 0, -0.184, 0, 0.16, 0.034, 0.196, 0xffd471);
+    dress(soft(arm, 0, -0.224, 0, 0.155, 0.2, 0.185, 0xffffff));
+    soft(arm, 0, -0.313, 0, 0.158, 0.035, 0.19, female ? 0xffcd68 : 0x223551);
+    if (female) tube(elbow, 0, -0.243, 0, 0.12, 0.029, 0.14, 0xeaa742);
     tube(arm, 0, -0.258, 0, 0.119, 0.157, 0.134, skin);
     oval(elbow, 0, -0.124, 0, 0.115, 0.356, 0.135, skin);
     oval(elbow, 0, -0.307, 0.015, 0.106, 0.177, 0.128, skin);
@@ -141,10 +259,7 @@ export function student(parent, index = 0) {
   tube(cup, 0, 0, 0, 0.08, 0.105, 0.08, 0xe99c59);
   tube(cup, 0, 0.052, 0, 0.084, 0.012, 0.084, 0xffdfab);
   tube(cup, 0, 0.059, 0, 0.074, 0.005, 0.074, 0x814124);
-  const blob = new T.Mesh(
-    new T.CircleGeometry(1, 32),
-    new T.MeshBasicMaterial({ color: 0x241823, transparent: true, opacity: 0.24, depthWrite: false }),
-  );
+  const blob = new T.Mesh(shadowGeometry, shadowMaterial);
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.035;
   blob.scale.set(0.34, 0.28, 1);
@@ -164,7 +279,7 @@ export function student(parent, index = 0) {
     if (instant) Object.assign(mix, goal);
     else tween = new Tween(mix).to(goal, 390).easing(Easing.Quadratic.InOut).start();
   }
-  function tick(time, step = 0) {
+  function tick(time, step = 0, jump = 0) {
     tween?.update(time);
     const { sin, cos } = Math,
       t = time * 0.001 + index;
@@ -178,12 +293,19 @@ export function student(parent, index = 0) {
     chest.rotation.y = moving ? -0.105 * cos(phase) : 0.035 * sin(t * 0.9);
     head.rotation.x = 0.045 * sin(t * 1.8) + 0.075 * study - 0.126 * sip;
     head.rotation.y = moving ? 0 : 0.125 * sin(t * 0.86);
+    const air = Math.min(1, jump * 2.7);
+    blob.position.y = 0.035 - jump;
     blob.visible = sleep < 0.5;
+    scarf.rotation.x = moving ? 0.18 + 0.08 * sin(phase) : 0.028 + 0.026 * sin(t * 2);
+    braid.rotation.z = moving ? 0.12 * sin(phase) : 0.04 * sin(t);
+    skirt.rotation.x = -1.47 * sit - 0.29 * air;
+    skirt.scale.z = 1 + (moving ? 0.56 : 0) + air * 0.4;
     for (const { s, arm, elbow, thigh, shin, shoe } of sides) {
       const swing = moving ? s * cos(phase) : 0,
         flex = moving ? Math.max(0, -s * sin(phase)) * 0.81 : 0;
       thigh.rotation.x = -1.54 * sit + swing * 0.58 - flex * 0.37;
-      shin.rotation.x = 1.53 * sit + flex;
+      thigh.rotation.x -= air * (s > 0 ? 0.98 : 0.29);
+      shin.rotation.x = 1.53 * sit + flex + air * 0.81;
       shoe.rotation.x = -thigh.rotation.x - shin.rotation.x;
       const drink = s < 0 ? sip : 0;
       const sipping = drink * (0.5 + 0.5 * cos(t * 2));
@@ -197,7 +319,8 @@ export function student(parent, index = 0) {
         0.05 * study * sin(t * 9 + s);
       arm.rotation.z = s * (0.09 + 0.03 * sin(t * 2.1) - 0.13 * study - 0.37 * drink - 0.27 * sipping);
       elbow.rotation.x -= 0.38 * sipping;
-      if (s === (index === 1 ? -1 : 1)) {
+      arm.rotation.z += air * 0.77 * s;
+      if (s === 1) {
         arm.rotation.z += s * mix.wave * 1.93;
         elbow.rotation.z = s * mix.wave * (0.93 + 0.33 * sin(t * 5));
       }
@@ -207,12 +330,13 @@ export function student(parent, index = 0) {
   }
   function wear(ready, items = []) {
     lanyard.visible = ready;
-    if (!index) shirt.color.set(ready ? 0x167a80 : 0x5269a2);
+
     bag.visible = items.includes('bag');
+    if (female) scarf.position.z = bag.visible ? -0.125 : 0;
     book.visible = items.includes('book');
     pen.visible = items.includes('pen');
   }
-  wear(!!index);
+  wear(true);
   tick(0);
   return { root, wear, pose, tick };
 }

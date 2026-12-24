@@ -1,0 +1,135 @@
+<div id="socialBar">
+  <button id="friends" aria-expanded="false">
+    <svg
+      width="21"
+      height="21"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      stroke-width="2"
+      fill="none"
+      stroke-linecap="round"
+    >
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3.5 3.5 0 0 1 0 7m2 2q4 1 4 6" />
+    </svg>
+    <span>Join friends</span><b hidden></b>
+  </button>
+  <button id="micToggle" hidden>Unmute</button>
+</div>
+<div id="nameTags"></div>
+<div role="status" id="socialNotice" hidden></div>
+<dialog id="signIn" aria-labelledby="loginTitle">
+  <button class="dismissSocial" aria-label="Close sign in">×</button>
+  <div class="kicker">KU Navigator &nbsp; / &nbsp; Batchmates</div>
+  <h2 id="loginTitle">Meet on campus</h2>
+  <form id="credentials">
+    <p>Sign in with your invite to walk, chat and talk together.</p>
+    <label
+      >Student ID<input
+        name="id"
+        required
+        maxlength="32"
+        autocomplete="username"
+        autocapitalize="none"
+        spellcheck="false"
+    /></label>
+    <label
+      >Password<input
+        name="password"
+        type="password"
+        required
+        maxlength="128"
+        autocomplete="current-password"
+    /></label>
+    <button class="primarySocial">Sign in</button>
+    <small>Invite only · Your microphone starts off.</small>
+  </form>
+  <form id="chooseStudent" hidden>
+    <label
+      >Your campus name<input
+        id="nickname"
+        required
+        minlength="2"
+        maxlength="22"
+        autocomplete="off"
+        spellcheck="false"
+    /></label>
+    <small id="nameHelp"></small>
+    <div id="choices">
+      <label
+        ><input type="radio" name="look" value="checks" checked /><img
+          alt="Student in a checked shirt"
+        /><strong>Checks shirt</strong><small>Babu Hostel</small></label
+      >
+      <label
+        ><input type="radio" name="look" value="kurti" /><img alt="Student in a kurti and chunni" /><strong
+          >Kurti &amp; chunni</strong
+        ><small>Jasmine Hostel</small></label
+      >
+    </div>
+    <small>Friends see your name and avatar location. Your GPS position stays private.</small>
+    <button class="primarySocial">Enter campus</button>
+  </form>
+  <div id="loginError" role="alert"></div>
+</dialog>
+<section id="social" class="panel" hidden aria-label="Friends on campus">
+  <div class="socialHead">
+    <div>
+      <div class="kicker" id="rosterCount"></div>
+      <strong id="myName"></strong>
+    </div>
+    <button class="dismissSocial" aria-label="Close friends">×</button>
+  </div>
+  <div id="socialTabs">
+    <button data-tab="people">Friends</button><button data-tab="talk">Chat</button
+    ><button data-tab="spots">Hangouts</button>
+  </div>
+  <div id="people">
+    <div id="roster"></div>
+    <div class="voicePanel">
+      <strong id="voiceState">Campus voice</strong
+      ><small id="voiceHint"
+        >Everyone in voice can hear you when unmuted. Calls connect directly between devices.</small
+      >
+      <div>
+        <button id="voiceJoin">Join voice</button><button hidden id="panelMute">Unmute</button
+        ><button hidden id="listen">Enable audio</button>
+      </div>
+    </div>
+    <button id="signOut">Sign out</button>
+  </div>
+  <div id="talk" hidden>
+    <small>Campus chat · Visible to everyone online</small>
+    <div id="messages" role="log" aria-live="polite"></div>
+    <form id="chatForm">
+      <input
+        aria-label="Message"
+        placeholder="Say hello…"
+        maxlength="240"
+        autocomplete="off"
+        required
+      /><button>Send</button>
+    </form>
+  </div>
+  <div id="spots" hidden>
+    <small>Go anywhere together or explore on your own.</small>
+    <div id="placesToMeet"></div>
+    <small>Jasmine Hostel is a fictional private hostel across the road from Gate 1.</small>
+  </div>
+</section>
+<div id="moves" hidden>
+  <button id="leaveRoom" hidden>Outside</button>
+  <button id="enterRoom" hidden></button>
+  <button id="gestures">Actions</button>
+  <button id="jump">Jump ↑</button>
+</div>
+<div id="actionsMenu" class="panel" hidden>
+  <button data-action="wave">Wave</button>
+  <button data-action="sit">Sit</button>
+  <button data-action="tea">Sip chai</button>
+  <button data-action="study">Study</button>
+  <button data-action="stand">Stand</button>
+  <button id="meetMenu">Hangouts</button>
+  <button id="carry">Carry a bag</button>
+  <button id="perspective">First person</button>
+</div>

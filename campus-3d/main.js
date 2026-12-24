@@ -1,3 +1,4 @@
+import { community } from './social.js';
 import { makeGps } from './gps.js';
 import { viewpoints } from './interiors.js';
 import { skyLight } from './surfaces.js';
@@ -98,7 +99,7 @@ function showDialog(title, body) {
 $('#brand').onclick = $('#info').onclick = () =>
   showDialog(
     'KU Navigator',
-    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. In Walk, choose Direction beside a search result to keep walking from your current spot. The arrow points straight at the destination. Tap it to turn. It does not plan a route around walls. Enter takes you inside the auditorium, Phule Hostel, Babu Jagjeevan Ram Hostel or Common Mess. Use the same button to cycle through interior viewpoints. Reset returns you to the entrance.</p><em>GPS uses your device location only while GPS mode is open. The blue dot shows your fix and the circle shows its accuracy. Choose a destination to follow the blue line to a nearby road. The flag marks the building. Tap Recenter to follow your location again after panning. Stop GPS ends tracking. KU Navigator calculates routes on this device without saving or sending your location. Building positions and access roads are estimates. Check campus signs and use permitted paths.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). References include KU Navigator photos and Google Maps satellite and place views. Estimated details are described on the place cards.</p>',
+    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. In Walk, choose Direction beside a search result to keep walking from your current spot. The arrow points straight at the destination. Tap it to turn. It does not plan a route around walls. Use Join friends to sign in with an invite. In Walk, press Space or tap Jump. Use Friends to meet up, visit hangouts or join voice muted. You can walk freely without a schedule. Enter takes you inside the auditorium, Phule Hostel, Babu Jagjeevan Ram Hostel or Common Mess. Use the same button to cycle through interior viewpoints. Reset returns you to the entrance.</p><em>GPS uses your device location only while GPS mode is open. The blue dot shows your fix and the circle shows its accuracy. Choose a destination to follow the blue line to a nearby road. The flag marks the building. Tap Recenter to follow your location again after panning. Stop GPS ends tracking. KU Navigator calculates routes on this device without saving or sending your location. Building positions and access roads are estimates. Check campus signs and use permitted paths.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). References include KU Navigator photos and Google Maps satellite and place views. Estimated details are described on the place cards.</p>',
   );
 $('#close').onclick = () => $('dialog').close();
 $('#details').onclick = $('#photo').onclick = () => {
@@ -230,7 +231,7 @@ $('#search').onkeydown = (e) => {
 };
 $('#dismiss').onclick = dismiss;
 document.addEventListener('keydown', (e) => {
-  if ($('dialog').open) return;
+  if (document.querySelector('dialog[open]') || e.target.closest('#social')) return;
   if (e.key === 'Escape') {
     stopMotion();
     if ($('#directory').hidden && isTravel()) changeView('map');
@@ -369,7 +370,12 @@ function draw() {
   if (view === 'gps') gps.project();
   if (!solo) projectPins();
 }
-function paint(active, yaw, center = active.position, d = 75) {
+function paint(active, yaw, center = active.position, d = 75, interior) {
+  if (interior) {
+    renderer.shadowMap.needsUpdate = true;
+    renderer.render(interior, active);
+    return;
+  }
   const size = Math.min(990, Math.max(85, d * 0.78));
   scene.fog.density = 0.34 / Math.max(135, d);
   if (shadowCenter.distanceTo(center) > size * 0.21 || Math.abs(size - lastSize) > size * 0.24) {
@@ -435,9 +441,12 @@ function isolate(value) {
   solo = value;
   pressed($('#solo'), value);
   campus.isolate(solo ? selected : null);
+  shared.viewChanged(view, solo);
   renderer.shadowMap.needsUpdate = true;
 }
+let walkSelection;
 function setView(next, plan = false) {
+  if (view === 'walk' && next !== 'walk') walkSelection = selected;
   stopMotion();
   dismiss();
   if (view === 'gps' && next !== 'gps') gps.stop();
@@ -543,11 +552,18 @@ function startGps(place) {
   gps.start(place);
 }
 function changeView(next) {
+  if (
+    next === 'walk' &&
+    shared.active &&
+    (view === 'gps' || (view !== 'fly' && selected === walkSelection)) &&
+    shared.resume()
+  )
+    return;
   if (next === 'gps') return startGps(null);
   const roaming = isTravel();
   const origin = roaming ? travel.position.clone() : controls.target.clone();
   const yaw = roaming ? travel.yaw : controls.getAzimuthalAngle();
-  const focus = selected || nearest(origin);
+  const focus = selected || (shared.active && view === 'gps' ? places[0] : nearest(origin));
   closeup = false;
   if (next === 'orbit') {
     selected =
@@ -561,11 +577,13 @@ function changeView(next) {
     setView('map');
     if (roaming) {
       if (!travel.atStart) selected = nearest(origin);
+      if (shared.active && view === 'map') walkSelection = selected;
       card();
       move({ x: origin.x, y: 0, z: origin.z, d: Math.max(155, origin.y * 2), a: yaw, tilt: 0.84 }, true);
     } else move({ tilt: 0.84, y: 0, d: Math.max(152, state().d) });
   } else {
     const fromMap =
+      !shared.active &&
       view === 'map' &&
       state().d < 800 &&
       (!selected || Math.hypot(origin.x - selected.x, origin.z - selected.z) > 10);
@@ -705,6 +723,19 @@ document.addEventListener('visibilitychange', stopMotion);
 const collision = makeCollision();
 const campus = makeCampus(scene, collision);
 const travel = makeTravel(canvas, collision, campus, paint, dismiss, scene);
+const shared = community({
+  scene,
+  travel,
+  campus,
+  collision,
+  refresh: () => (isTravel() ? travel.draw() : draw()),
+  walk(id, [x, z, yaw]) {
+    selected = places.find((p) => p.id === id) || nearest({ x, z });
+    setView('walk');
+    travel.start('walk', null, { position: new T.Vector3(x, 0, z), yaw });
+  },
+});
+travel.attach(shared);
 const gps = makeGps(campus, {
   camera,
   draw,
@@ -717,7 +748,8 @@ const gps = makeGps(campus, {
   },
   exit: () => {
     setView('map');
-    draw();
+    if (shared.active) overview();
+    else draw();
   },
 });
 const skyGeo = new T.SphereGeometry(1400, 40, 48);
@@ -751,4 +783,5 @@ selected = places.find((p) => p.id === placeId) ?? selected;
 setView(modeId === 'walk' ? 'walk' : 'orbit');
 focusPlace(selected, true);
 if (modeId === 'inside') visit();
+if (modeId === 'friends') $('#friends').click();
 $('#loading').remove();

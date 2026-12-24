@@ -2,10 +2,13 @@
   "dependencies": {
     "@tweenjs/tween.js": "25.0.0",
     "esbuild": "0.28.2",
-    "three": "0.188.0"
+    "three": "0.188.0",
+    "ws": "8.23.4"
   },
   "private": true,
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "start": "node server.mjs",
+    "invite": "node server.mjs invite"
   }
 }

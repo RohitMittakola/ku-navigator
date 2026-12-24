@@ -29,7 +29,7 @@ export function makeRoom(id, night = false) {
   let bag, clock;
   const g = new T.Scene(),
     collision = makeCollision();
-  const dorm = id === 'dorm',
+  const dorm = id === 'dorm' || id === 'private',
     bath = id === 'wash',
     lab = ['lab', 'digital'].includes(id),
     library = id === 'library',
@@ -75,7 +75,7 @@ export function makeRoom(id, night = false) {
   box(door, 0, 1.15, 0.08, 1.34, 2.3, 0.06, 0xb15d33);
   for (let i = -3; i <= 3; i++) box(door, 0.177 * i, 1.1, 0.114, 0.01, 2.19, 0.009, 0x864529);
   oval(door, 0.5, 1, 0.153, 0.097, 0.11, 0.18, 0xeebe68);
-  label(door, 0, 1.73, 0.126, 1, 0.27, dorm ? 'ROOM  107' : 'EXIT');
+  label(door, 0, 1.73, 0.126, 1, 0.27, id === 'private' ? 'ROOM  204' : dorm ? 'ROOM  107' : 'EXIT');
   function windowBay(x, z, yaw) {
     const f = node(g, x, 0, z);
     f.rotation.y = yaw;
@@ -118,7 +118,7 @@ export function makeRoom(id, night = false) {
       for (const k of [-1, 1])
         for (const a of [-1, 1]) box(g, x + 0.61 * k, 0.39, -1.9 + a * 1.22, 0.069, 0.76, 0.069, metal);
       box(g, x, 0.47, -1.92, 1.36, 0.14, 2.62, metal);
-      soft(g, x, 0.58, -1.92, 1.33, 0.175, 2.56, s > 0 ? 0x67b7be : 0xc76643);
+      soft(g, x, 0.58, -1.92, 1.33, 0.175, 2.56, id === 'private' ? 0xba6c84 : s > 0 ? 0x67b7be : 0xc76643);
       soft(g, x, 0.714, -2.9, 1.05, 0.143, 0.51, cream);
       for (let k = 0; k < 3; k++) box(g, x, 0.76 + k * 0.154, -3.214, 1.29, 0.041, 0.041, metal);
       soft(g, x, 0.729, -1.03, 1.36, 0.131, 0.82, s > 0 ? 0x276279 : 0xf2b557);

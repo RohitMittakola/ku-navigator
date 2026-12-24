@@ -82,7 +82,46 @@ export function nearest({ x, z }) {
 
 export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   const camera = new T.PerspectiveCamera(65, 1, 0.075, 1800);
-  const pos = camera.position;
+  const pos = new T.Vector3();
+  let shared,
+    room = null,
+    outside = null,
+    jump = 0,
+    velocity = 0,
+    lastDraw = 0;
+  const obstacles = () => room?.collision || collision;
+  const height = (x, z) => (room ? 0 : floorHeight(x, z, campus.terrain));
+  function jumpNow() {
+    if (mode !== 'walk' || jump > 0 || velocity || !shared?.active || document.querySelector('dialog[open]'))
+      return;
+    velocity = 5.3;
+    shared.stand();
+    kick();
+  }
+  $('#jump').onclick = jumpNow;
+  function exitRoom() {
+    if (!room) return;
+    pos.copy(outside);
+    room = null;
+    document.body.classList.remove('indoors');
+    $('#leaveRoom').hidden = true;
+  }
+  function enterRoom(next, at, heading = 0) {
+    stop();
+    pointTo(null);
+    if (!room) outside = pos.clone();
+    room = next;
+    const [x, z] = room.collision.landing(...at);
+    pos.set(x, eye, z);
+    yaw = heading;
+    pitch = 0;
+    jump = velocity = 0;
+    document.body.classList.add('indoors');
+    $('#leaveRoom').hidden = false;
+    shared.stand();
+    draw();
+    kick();
+  }
   const pointer = new T.Raycaster(),
     floor = new T.Plane(new T.Vector3(0, 1, 0), 0);
   const goal = new T.Mesh(
@@ -114,14 +153,16 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       { x: (2 * event.clientX) / innerWidth - 1, y: 1 - (2 * event.clientY) / innerHeight },
       camera,
     );
-    floor.constant = eye - pos.y;
+    floor.constant = -height(pos.x, pos.z);
     const dest = pointer.ray.intersectPlane(floor, new T.Vector3());
     if (!dest || dest.distanceTo(pos) > 100) {
       cancelGoal('Choose nearby ground to walk there');
       draw();
       return;
     }
-    goal.position.set(dest.x, 0.06 + floorHeight(dest.x, dest.z, campus.terrain), dest.z);
+    const parent = room?.scene || scene;
+    if (goal.parent !== parent) parent.add(goal);
+    goal.position.set(dest.x, 0.06 + height(dest.x, dest.z), dest.z);
     goal.visible = true;
     $('#halt').hidden = false;
     message('Walking · Tap another spot to redirect');
@@ -292,7 +333,10 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     const degrees = ((Math.round((-yaw * 180) / PI) % 360) + 360) % 360;
     $('#bearing').textContent =
       ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(degrees / 45) % 8] + ' · ' + degrees + '°';
-    const label = mode === 'fly' ? Math.round(pos.y) + ' m high' : 'Near ' + place.name;
+    const label =
+      mode === 'fly'
+        ? Math.round(pos.y) + ' m high'
+        : 'Near ' + (shared?.active ? shared.locationLabel(pos) : place.name);
     if (label !== lastLabel) {
       hint.textContent = label;
       lastLabel = label;
@@ -300,11 +344,14 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   }
   function draw() {
     if (!mode) return;
-    const groundY = floorHeight(pos.x, pos.z, campus.terrain);
+    const groundY = height(pos.x, pos.z);
     pos.y = mode === 'walk' ? eye + groundY : Math.max(eye + groundY, pos.y);
+    camera.position.copy(pos);
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
-    paint(camera, yaw);
-    locator();
+    if (mode === 'walk' && shared?.active) shared.render(camera, pos, room, yaw, pitch, jump, groundY);
+    paint(camera, yaw, undefined, undefined, room?.scene);
+    if (!room) locator();
+    lastDraw = performance.now();
   }
   function resize() {
     camera.aspect = innerWidth / innerHeight;
@@ -332,6 +379,10 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   }
   function start(next, place, from, inside = null) {
     stop();
+    exitRoom();
+    jump = velocity = 0;
+    shared?.stand();
+    if (shared?.active && next === 'walk') shared.resetView();
     switchSpeed(false);
     pointTo(null);
     const flying = next === 'fly';
@@ -437,7 +488,12 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       : flying
         ? 'WASD to move · Q / E for height · Shift to boost'
         : 'WASD to move · Q / E to turn · Shift to run';
+    if (shared?.active && !flying)
+      $('#speedHint').textContent = matchMedia('(pointer:coarse)').matches
+        ? 'Use the stick to move · Fast to run'
+        : 'WASD to move · Shift to run · Space to jump';
     resize();
+    kick();
   }
   function tick(time) {
     frame = 0;
@@ -449,9 +505,20 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     const side = axes.side + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
     const lift = axes.lift + held('KeyE') - held('KeyQ');
     const flying = mode === 'fly';
-    if (!ahead && !side && !lift && !goal.visible) {
-      previous = 0;
+    if (!ahead && !side && !lift && !goal.visible && !velocity && !jump) {
+      if (!flying && shared?.active) {
+        if (time - lastDraw > 45) draw();
+        frame = requestAnimationFrame(tick);
+      } else previous = 0;
       return;
+    }
+    if (!flying && shared?.active) {
+      if (ahead || side || goal.visible) shared.stand();
+      if (velocity || jump) {
+        jump += velocity * dt - 6.5 * dt * dt;
+        velocity -= 13 * dt;
+        if (jump <= 0) jump = velocity = 0;
+      }
     }
     if (!flying) yaw -= lift * dt * 1.85;
     const boost = fast || held('ShiftLeft', 'ShiftRight');
@@ -466,6 +533,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       if (distance < 0.2) {
         cancelGoal();
         draw();
+        kick();
         return;
       }
       dx = vx * Math.min(step / distance, 1);
@@ -479,12 +547,12 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       // Subdivide long frames and slide along walls rather than tunnelling through.
       const n = Math.ceil(hypot(dx, dz) / 0.18);
       for (let i = 0; i < n; i++) {
-        if (goal.visible && !collision.clear(pos.x + dx / n, pos.z + dz / n)) {
+        if (goal.visible && !obstacles().clear(pos.x + dx / n, pos.z + dz / n)) {
           cancelGoal('Path blocked · Choose a spot to the side');
           break;
         }
-        if (collision.clear(pos.x + dx / n, pos.z)) pos.x += dx / n;
-        if (collision.clear(pos.x, pos.z + dz / n)) pos.z += dz / n;
+        if (obstacles().clear(pos.x + dx / n, pos.z)) pos.x += dx / n;
+        if (obstacles().clear(pos.x, pos.z + dz / n)) pos.z += dz / n;
       }
     }
     draw();
@@ -511,13 +579,26 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   ];
   document.addEventListener('keydown', (e) => {
     if (
+      e.code === 'Space' &&
+      shared?.active &&
+      mode === 'walk' &&
+      !e.target.matches('input,textarea') &&
+      !document.querySelector('dialog[open]') &&
+      $('#directory').hidden
+    ) {
+      if (e.target.matches('button:focus-visible') && e.target.id !== 'jump') return;
+      e.preventDefault();
+      if (!e.repeat) jumpNow();
+      return;
+    }
+    if (
       !mode ||
       !movement.includes(e.code) ||
       e.ctrlKey ||
       e.altKey ||
       e.metaKey ||
       e.target.matches('input') ||
-      $('dialog').open ||
+      document.querySelector('dialog[open]') ||
       !$('#directory').hidden
     )
       return;
@@ -528,7 +609,8 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   });
   document.addEventListener('keyup', (e) => keys.delete(e.code));
   window.addEventListener('blur', stop);
-  document.addEventListener('visibilitychange', stop);
+  window.addEventListener('focus', kick);
+  document.addEventListener('visibilitychange', () => (document.hidden ? stop() : kick()));
   canvas.addEventListener('pointerdown', (e) => {
     if (!mode || drag) return;
     dismiss();
@@ -604,6 +686,11 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   $('#speed').onclick = () => switchSpeed(!fast);
   return {
     start,
+    attach(client) {
+      shared = client;
+    },
+    enterRoom,
+    kick,
     pointTo,
     stop,
     resize,
@@ -611,6 +698,8 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     exit() {
       pointTo(null);
       stop();
+      exitRoom();
+      jump = velocity = 0;
       mode = '';
     },
     north() {
@@ -621,7 +710,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       return !!atStart();
     },
     get position() {
-      return pos;
+      return room ? outside : pos;
     },
     get yaw() {
       return yaw;

@@ -1,0 +1,685 @@
+import * as T from 'three';
+import { student } from './student.js';
+import { doors, hangouts, interiors } from './hangouts.js';
+import { voice } from './voice.js';
+import { nearest } from './travel.js';
+const $ = (s) => document.querySelector(s);
+const { sin, cos, PI, atan2, hypot } = Math;
+const clamp = T.MathUtils.clamp;
+
+function portraits() {
+  if ($('#choices img').src) return;
+  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
+  renderer.setSize(246, 360, false);
+  const camera = new T.PerspectiveCamera(32, 246 / 360, 0.1, 10);
+  camera.position.set(0, 1.13, 3.85);
+  camera.lookAt(0, 1.01, 0);
+  const scene = new T.Scene(),
+    sun = new T.DirectionalLight(0xffedd9, 2.05);
+  sun.position.set(-3, 4, 5);
+  scene.add(sun, new T.HemisphereLight(0xffffff, 0xffe2cc, 1.8));
+  for (const card of document.querySelectorAll('#choices label')) {
+    const actor = student(scene, card.querySelector('input').value);
+    actor.root.rotation.y = card === $('#choices label') ? 0.23 : -0.23;
+    renderer.render(scene, camera);
+    card.querySelector('img').src = renderer.domElement.toDataURL();
+    actor.root.removeFromParent();
+  }
+  renderer.dispose();
+  renderer.forceContextLoss();
+}
+
+export function community({ scene, travel, campus, collision, walk, refresh }) {
+  const dialog = $('#signIn'),
+    panel = $('#social'),
+    login = $('#credentials'),
+    profile = $('#chooseStudent');
+  const others = new Map(),
+    actors = new Map();
+  let socket,
+    self,
+    world,
+    first = false,
+    lastSent = '',
+    nextSend = 0,
+    notice,
+    tab = 'people',
+    unread = 0,
+    error = '',
+    gesture = 'stand',
+    until = 0,
+    local,
+    previousFrame = 0;
+  const online = () => !!self;
+  const inWalk = () => document.body.dataset.view === 'walk';
+  function say(message) {
+    const n = $('#socialNotice');
+    n.textContent = message;
+    n.hidden = false;
+    clearTimeout(notice);
+    notice = setTimeout(() => (n.hidden = true), 3500);
+  }
+  function send(payload) {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
+  }
+  const call = voice(send, say, voiceDisplay);
+  function voiceDisplay() {
+    const count = [...others.values()].filter((p) => p.voice).length + Number(call.joined);
+    $('#voiceState').textContent = call.joined
+      ? 'Voice · ' + call.connected + ' connected'
+      : count
+        ? count + ' in campus voice'
+        : 'Campus voice';
+    $('#voiceJoin').textContent = call.pending
+      ? 'Requesting mic…'
+      : call.joined
+        ? 'Leave voice'
+        : 'Join voice';
+    $('#voiceJoin').disabled = call.pending;
+    $('#listen').hidden = !call.joined;
+    $('#panelMute').hidden = $('#micToggle').hidden = !call.joined;
+    $('#panelMute').textContent = call.muted ? 'Unmute' : 'Mute';
+    $('#micToggle').textContent = call.muted ? 'Unmute' : 'Mute';
+    $('#micToggle').classList.toggle('live', !call.muted);
+    $('#micToggle').title = call.muted ? 'Your microphone is muted' : 'Microphone live · Click to mute';
+  }
+  $('#voiceJoin').onclick = call.start;
+  $('#listen').onclick = call.listen;
+  $('#panelMute').onclick = $('#micToggle').onclick = call.toggle;
+  function paintButton() {
+    $('#friends span').textContent = self ? 'Friends · ' + (others.size + 1) : 'Join friends';
+    $('#friends b').hidden = !unread;
+    $('#friends b').textContent = unread;
+    $('#friends').setAttribute('aria-expanded', String(!panel.hidden));
+  }
+  function openTab(name) {
+    tab = name;
+    panel.hidden = false;
+    $('#actionsMenu').hidden = true;
+    for (const button of document.querySelectorAll('#socialTabs button')) {
+      const match = button.dataset.tab === tab;
+      button.classList.toggle('active', match);
+      $('#' + button.dataset.tab).hidden = !match;
+    }
+    if (tab === 'talk') {
+      unread = 0;
+      $('#messages').scrollTop = $('#messages').scrollHeight;
+    }
+    paintButton();
+  }
+  function closePanel() {
+    panel.hidden = true;
+    $('#actionsMenu').hidden = true;
+    paintButton();
+  }
+  for (const b of document.querySelectorAll('#socialTabs button')) b.onclick = () => openTab(b.dataset.tab);
+  $('#social .dismissSocial').onclick = closePanel;
+  $('#signIn .dismissSocial').onclick = () => dialog.close();
+  $('#friends').onclick = () => {
+    if (!self) {
+      travel.stop();
+      error = '';
+      login.hidden = false;
+      profile.hidden = true;
+      $('#loginError').textContent = '';
+      $('#loginTitle').textContent = 'Meet on campus';
+      dialog.showModal();
+    } else if (panel.hidden) openTab('people');
+    else closePanel();
+  };
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Escape' && (!panel.hidden || !$('#actionsMenu').hidden)) {
+        e.stopImmediatePropagation();
+        closePanel();
+      }
+    },
+    true,
+  );
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('#social,#socialBar,#moves,#actionsMenu')) closePanel();
+  });
+  function locationLabel(p) {
+    if (interiors[p.zone]) return interiors[p.zone][0];
+    for (const [key, r, label] of [
+      ['privateGate', 19, 'Jasmine Hostel'],
+      ['tea', 6, 'Gate 1 chai stall'],
+    ]) {
+      const [x, z] = doors[key];
+      if (hypot(x - p.x, z - p.z) < r) return label;
+    }
+    return nearest(p).name;
+  }
+  function showRoster() {
+    $('#rosterCount').textContent = others.size + 1 + ' online · Campus';
+    $('#roster').replaceChildren();
+    if (!others.size) $('#roster').textContent = 'You’re first here. Friends will appear as they join.';
+    for (const person of others.values()) {
+      const row = document.createElement('div'),
+        name = document.createElement('strong'),
+        location = document.createElement('small');
+      name.textContent = person.name;
+      const p = person.pose;
+      location.textContent =
+        (p ? locationLabel(p) : 'Joining…') + (person.voice ? (person.muted ? ' · Muted' : ' · Mic on') : '');
+      name.append(location);
+      row.append(name);
+      const meet = document.createElement('button');
+      meet.textContent = 'Meet';
+      meet.disabled = !p;
+      meet.onclick = () => meetFriend(person.pose);
+      row.append(meet);
+      $('#roster').append(row);
+    }
+    voiceDisplay();
+    paintButton();
+  }
+  function chat(person, body) {
+    const line = document.createElement('div'),
+      name = document.createElement('b');
+    name.textContent = person.name;
+    if (person === self) line.className = 'own';
+    line.append(name, document.createTextNode(body));
+    const list = $('#messages');
+    list.append(line);
+    while (list.childElementCount > 100) list.firstChild.remove();
+    list.scrollTop = list.scrollHeight;
+    if (person !== self && (panel.hidden || tab !== 'talk')) {
+      unread++;
+      paintButton();
+      say(person.name + ' · ' + body.slice(0, 74));
+    }
+  }
+  const chatInput = $('#chatForm input');
+  chatInput.onfocus = () => {
+    travel.stop();
+    travel.kick();
+  };
+  let lastChat = 0;
+  $('#chatForm').onsubmit = (e) => {
+    e.preventDefault();
+    if (!self || !chatInput.value.trim()) return;
+    if (Date.now() - lastChat < 450) return say('Give it a moment before sending again.');
+    lastChat = Date.now();
+    send({ type: 'chat', body: chatInput.value });
+    chatInput.value = '';
+  };
+  function prepare(person) {
+    const actor = student(scene, person.look);
+    actor.root.visible = false;
+    actor.root.traverse((obj) => (obj.castShadow = false));
+    actor.gesture = 'stand';
+    actor.person = person;
+    if (person !== self) {
+      const tag = document.createElement('span');
+      tag.textContent = person.name;
+      tag.hidden = true;
+      $('#nameTags').append(tag);
+      actor.tag = tag;
+    }
+    actors.set(person.id, actor);
+    return actor;
+  }
+  function forget(id) {
+    const a = actors.get(id);
+    a?.tag?.remove();
+    a?.root.removeFromParent();
+    actors.delete(id);
+    others.delete(id);
+    call.membership(id, false);
+  }
+  function add(person) {
+    others.set(person.id, person);
+    prepare(person);
+    if (person.voice) call.membership(person.id, true);
+  }
+  function disconnect() {
+    call.leave();
+    if (socket) {
+      const old = socket;
+      socket = null;
+      old.close();
+    }
+    const wasOnline = !!self;
+    self = local = null;
+    unread = 0;
+    for (const id of actors.keys()) forget(id);
+    first = false;
+    changeItem(0);
+    $('#perspective').textContent = 'First person';
+    lastSent = '';
+    nextSend = 0;
+    $('#messages').replaceChildren();
+    $('#myName').textContent = '';
+    document.body.classList.remove('signed');
+    $('#moves').hidden = true;
+    if (wasOnline) {
+      if (document.body.classList.contains('indoors')) walk('babu', doors.babu);
+      refresh();
+      travel.resize();
+    }
+    closePanel();
+    login.hidden = false;
+    profile.hidden = true;
+    login.querySelector('button').disabled = profile.querySelector('button').disabled = false;
+    login.reset();
+    profile.reset();
+  }
+  $('#signOut').onclick = () => {
+    disconnect();
+    say('Signed out');
+  };
+  window.addEventListener('pagehide', disconnect);
+  dialog.addEventListener('close', () => {
+    if (!self) disconnect();
+  });
+  function failure(message) {
+    error = message;
+    $('#loginError').textContent = message;
+  }
+  function onMessage(msg) {
+    switch (msg.type) {
+      case 'verified':
+        login.hidden = true;
+        profile.hidden = false;
+        $('#loginTitle').textContent = 'Choose your student';
+        $('#nickname').value = msg.name;
+        $('#nickname').readOnly = !!msg.name;
+        $('#nameHelp').textContent = msg.name
+          ? 'This name is reserved for your ID.'
+          : 'Choose once. This name stays with your ID.';
+        portraits();
+        if (!msg.name) $('#nickname').focus();
+        break;
+      case 'nameError':
+        profile.querySelector('button').disabled = false;
+        $('#loginError').textContent = msg.message;
+        break;
+      case 'error':
+        failure(msg.message);
+        break;
+      case 'welcome': {
+        self = msg.self;
+        call.init(self.id, msg.iceServers);
+        world ??= hangouts(scene, campus, collision);
+        document.body.classList.add('signed');
+        $('#myName').textContent = self.name;
+        local = prepare(self);
+        msg.others.forEach(add);
+        dialog.close();
+        showRoster();
+        const female = self.look === 'kurti';
+        go(female ? 'privateGate' : 'babu');
+        say(
+          'Welcome, ' +
+            self.name +
+            ' · ' +
+            (female ? 'Jasmine Hostel · Outside Gate 1' : 'Babu Jagjeevan Ram Hostel'),
+        );
+        break;
+      }
+      case 'arrive':
+        add(msg.person);
+        showRoster();
+        say(msg.person.name + ' joined campus');
+        break;
+      case 'leave':
+        forget(msg.id);
+        showRoster();
+        break;
+      case 'chat': {
+        const sender = self.id === msg.id ? self : others.get(msg.id);
+        if (sender) chat(sender, msg.body);
+        break;
+      }
+      case 'move': {
+        const person = others.get(msg.id);
+        if (!person) break;
+        const changed = !person.pose || locationLabel(person.pose) !== locationLabel(msg.pose);
+        person.pose = msg.pose;
+        if (changed) showRoster();
+        break;
+      }
+      case 'voice': {
+        const person = others.get(msg.id);
+        if (person) {
+          person.voice = msg.on;
+          person.muted = msg.muted;
+        }
+        call.membership(msg.id, msg.on);
+        showRoster();
+        break;
+      }
+      case 'signal':
+        call.receive(msg.id, msg.data);
+        break;
+    }
+  }
+  login.onsubmit = (e) => {
+    e.preventDefault();
+    error = '';
+    $('#loginError').textContent = '';
+    if (!['https:', 'http:'].includes(location.protocol) || !window.isSecureContext)
+      return failure('Open the shared campus server on localhost or HTTPS to join.');
+    login.querySelector('button').disabled = true;
+    const ws = new WebSocket(
+      (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/campus-3d/live',
+    );
+    socket = ws;
+    ws.onopen = () => {
+      if (socket !== ws) return;
+      send({
+        type: 'login',
+        id: login.elements.id.value.trim().toLowerCase(),
+        password: login.elements.password.value,
+      });
+      login.elements.password.value = '';
+    };
+    ws.onmessage = (e) => {
+      if (socket === ws) onMessage(JSON.parse(e.data));
+    };
+    ws.onclose = () => {
+      if (socket !== ws) return;
+      const logged = !!self;
+      disconnect();
+      if (logged) say('Disconnected · Sign in again to rejoin');
+      else failure(error || 'Shared campus is offline. Check the server and try again.');
+    };
+  };
+  profile.onsubmit = (e) => {
+    e.preventDefault();
+    $('#loginError').textContent = '';
+    profile.querySelector('button').disabled = true;
+    send({ type: 'join', look: profile.elements.look.value, name: $('#nickname').value });
+  };
+
+  // Only virtual positions produced by Walk are sent. GPS, Orbit and Fly cameras never produce poses.
+  function go(key, spawn, angle) {
+    if (!self) return;
+    closePanel();
+    const room = interiors[key],
+      dest = room ? room[1] : key.replace(/Door$/, '');
+    const portal = doors[dest],
+      loc = !room && spawn ? [...spawn, angle] : portal;
+    walk({ privateGate: 'gate1', tea: 'gate1', hall: 'auditorium' }[dest] || dest, loc);
+    if (room) {
+      const at = spawn || [0, key === 'wash' ? 1.65 : ['private', 'dorm'].includes(key) ? 2.04 : 3.46];
+      travel.enterRoom(world.room(key), at, angle);
+    }
+  }
+  function meetFriend(p) {
+    if (!p) return;
+    const inside = !!interiors[p.zone],
+      obstacles = inside ? world.room(p.zone).collision : collision;
+    // Stand beside the other student so their body is visible in the follow camera.
+    for (const d of [innerWidth < 550 ? 1 : 1.48, 0.92, 0.7])
+      for (const turn of [PI / 2, -PI / 2, 1, -1, 2, -2, 0, PI]) {
+        const a = p.yaw + turn,
+          x = p.x + sin(a) * d,
+          z = p.z + cos(a) * d;
+        if (!obstacles.clear(x, z) || !obstacles.clear((x + p.x) / 2, (z + p.z) / 2)) continue;
+        go(inside ? p.zone : 'campus', [x, z], first ? a : p.yaw);
+        if (!first) {
+          self.pose.yaw = p.yaw - Math.sign(turn) * 0.16;
+          travel.draw();
+        }
+        return;
+      }
+    go(inside ? p.zone : 'campus', [p.x, p.z], p.yaw);
+  }
+  const locations = [
+    ['ground', 'Sports ground'],
+    ['tea', 'Gate 1 chai stall'],
+    ['mess', 'Common Mess'],
+    ['hall', 'Auditorium'],
+    ['class', 'Classroom'],
+    ['lab', 'Computer lab'],
+    ['library', 'Central Library'],
+    ['digital', 'Digital Library'],
+    ['babu', 'Babu Hostel'],
+    ['privateGate', 'Jasmine Hostel'],
+    ['dorm', 'Room 107'],
+    ['private', 'Room 204'],
+    ['wash', 'Washroom'],
+  ];
+  for (const [id, text] of locations) {
+    const b = document.createElement('button');
+    b.textContent = text;
+    b.onclick = () => go(id);
+    $('#placesToMeet').append(b);
+  }
+  $('#meetMenu').onclick = () => openTab('spots');
+  $('#leaveRoom').onclick = () => {
+    if (local?.person.pose) go((interiors[local.person.pose.zone]?.[1] || 'babu') + 'Door');
+  };
+  $('#gestures').onclick = () => ($('#actionsMenu').hidden = !$('#actionsMenu').hidden);
+  $('#perspective').onclick = () => {
+    first = !first;
+    $('#perspective').textContent = first ? 'Third person' : 'First person';
+    closePanel();
+    travel.draw();
+  };
+  const stand = () => {
+    gesture = 'stand';
+    until = 0;
+  };
+  const accessories = ['', 'bag', 'book', 'pen'];
+  let item = 0;
+  function changeItem(n) {
+    item = n;
+    $('#carry').textContent = ['Carry a bag', 'Carry a book', 'Carry a pen', 'Put away pen'][n];
+  }
+  $('#carry').onclick = () => {
+    changeItem((item + 1) % accessories.length);
+    closePanel();
+    travel.draw();
+    say(['Hands free', 'Backpack on', 'Carrying a book', 'Carrying a pen'][item]);
+  };
+  for (const b of document.querySelectorAll('[data-action]'))
+    b.onclick = () => {
+      travel.stop();
+      gesture = b.dataset.action;
+      until = gesture === 'wave' ? performance.now() + 2700 : 0;
+      closePanel();
+      travel.kick();
+    };
+  function nearby(pos, room) {
+    const action = $('#enterRoom');
+    let dest;
+    if (room) {
+      if (room.id === 'class') dest = 'lab';
+      if (room.id === 'lab') dest = 'class';
+      if (room.id === 'dorm') dest = 'wash';
+      if (room.id === 'wash') dest = 'dorm';
+    } else {
+      for (const [key, entry, d] of [
+        ['babu', 'dorm', 24],
+        ['privateGate', 'private', 17],
+        ['mca', 'class', 35],
+        ['library', 'library', 35],
+        ['digital', 'digital', 23],
+      ]) {
+        const [x, z] = doors[key];
+        if (hypot(pos.x - x, pos.z - z) < d) {
+          dest = entry;
+          break;
+        }
+      }
+    }
+    action.hidden = !dest;
+    if (dest && action.dataset.dest !== dest) {
+      action.dataset.dest = dest;
+      action.textContent = locations.find(([k]) => k === dest)[1];
+      action.onclick = () => go(dest);
+    }
+  }
+  const v = new T.Vector3();
+  function poseActor(a, p, parent, time, dt, mine) {
+    const root = a.root;
+    const snap =
+      root.parent !== parent || a.zone !== p.zone || hypot(root.position.x - p.x, root.position.z - p.z) > 6;
+    if (root.parent !== parent) parent.add(root);
+    a.zone = p.zone;
+    const mix = mine || snap ? 1 : 1 - Math.exp(-dt * 19);
+    const dx = (p.x - root.position.x) * mix,
+      dz = (p.z - root.position.z) * mix;
+    root.position.x += dx;
+    root.position.z += dz;
+    a.jump = (a.jump || 0) + (p.jump - (a.jump || 0)) * mix;
+    root.position.y = (p.zone === 'campus' ? world.height(root.position.x, root.position.z) : 0) + a.jump;
+    root.rotation.y += atan2(sin(p.yaw - root.rotation.y), cos(p.yaw - root.rotation.y)) * mix;
+    if (a.item !== p.item) {
+      a.item = p.item;
+      a.wear(true, [p.item]);
+    }
+    if (a.gesture !== p.gesture) {
+      a.gesture = p.gesture;
+      a.pose(a.gesture);
+    }
+    const step = hypot(dx, dz);
+    a.tick(time, !snap && step > 0.003 ? step : 0, a.jump);
+    root.visible = true;
+  }
+  function render(camera, pos, room, yaw, pitch, jump, groundY) {
+    const now = performance.now(),
+      dt = clamp((now - previousFrame) * 0.001, 0.001, 0.15);
+    previousFrame = now;
+    if (until && now >= until) stand();
+    const zone = room?.id || 'campus',
+      parent = room?.scene || scene;
+    const prev = self.pose,
+      dx = prev ? pos.x - prev.x : 0,
+      dz = prev ? pos.z - prev.z : 0;
+    const distance = hypot(dx, dz);
+    const facing =
+      !prev || prev.zone !== zone || distance > 2 || first
+        ? yaw + PI
+        : distance > 0.00001
+          ? atan2(dx, dz)
+          : prev.yaw;
+    const p = {
+      x: pos.x,
+      z: pos.z,
+      yaw: atan2(sin(facing), cos(facing)),
+      jump,
+      gesture,
+      zone,
+      item: accessories[item],
+    };
+    self.pose = p;
+    if (now >= nextSend) {
+      const value = JSON.stringify(p);
+      if (value !== lastSent) {
+        send({ type: 'move', ...p });
+        lastSent = value;
+        nextSend = now + 62;
+      }
+    }
+    nearby(pos, room);
+    if (room) room.fan.rotation.y = now * 0.003;
+    poseActor(local, p, parent, now, dt, true);
+    const seated = gesture === 'sit' || gesture === 'study';
+    let fov = camera.aspect < 0.8 ? 81 : 65;
+    if (!first) {
+      const maxRange = room ? 3.18 : 4.12;
+      let range = maxRange;
+      if (!room)
+        for (let d = 0.36; d < maxRange; d += 0.16) {
+          if (!collision.clear(pos.x + sin(yaw) * d, pos.z + cos(yaw) * d)) {
+            range = d;
+            break;
+          }
+        }
+      const bound = (n, limit) => (room ? clamp(n, -limit + 0.27, limit - 0.27) : n);
+      const x = bound(pos.x + sin(yaw) * range, room?.w),
+        z = bound(pos.z + cos(yaw) * range, room?.d);
+      const dist = hypot(pos.x - x, pos.z - z);
+      const target = groundY + (seated ? 0.87 : 1.16) + jump * 0.63;
+      if (dist > 1.04) {
+        // Widen the view gently near walls instead of zooming into the student's back.
+        fov = Math.max(fov, Math.min(96, (2 * Math.atan(1.4 / dist) * 180) / PI));
+        camera.position.set(
+          x,
+          clamp(target + dist * (0.32 - pitch), groundY + 0.26, groundY + (room ? 3.46 : 7)),
+          z,
+        );
+        camera.lookAt(pos.x - sin(yaw) * 0.36, target, pos.z - cos(yaw) * 0.36);
+      } else local.root.visible = false;
+    } else local.root.visible = false;
+    if (!local.root.visible) camera.position.y += jump - (seated ? 0.4 : 0);
+    if (Math.abs(camera.fov - fov) > 0.05) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    camera.updateMatrixWorld();
+    for (const a of actors.values()) {
+      if (a === local) continue;
+      a.tag.hidden = true;
+      const next = a.person.pose;
+      if (!next || next.zone !== zone || hypot(next.x - pos.x, next.z - pos.z) > 125) {
+        a.root.visible = false;
+        continue;
+      }
+      poseActor(a, next, parent, now, dt, false);
+      v.copy(a.root.position);
+      v.y += next.gesture === 'sit' || next.gesture === 'study' ? 1.88 : 2.19;
+      if (v.distanceTo(camera.position) > 43) continue;
+      v.project(camera);
+      if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && Math.abs(v.z) < 1) {
+        a.tag.hidden = false;
+        a.tag.style.left = (v.x + 1) * 50 + '%';
+        const top = innerWidth <= 780 ? 128 : 94;
+        a.tag.style.top = Math.max(top, ((1 - v.y) * innerHeight) / 2) + 'px';
+      }
+    }
+  }
+  function viewChanged(mode, solo) {
+    const walking = mode === 'walk';
+    $('#nameTags').hidden = !walking;
+    $('#moves').hidden = !walking || !self;
+    if (world) world.group.visible = !solo;
+    if (!walking) {
+      $('#actionsMenu').hidden = true;
+      if (self?.pose && (self.pose.jump || self.pose.gesture === 'wave')) {
+        self.pose = { ...self.pose, jump: 0, gesture: 'stand' };
+        send({ type: 'move', ...self.pose });
+      }
+    }
+    for (const a of actors.values()) a.root.visible = false;
+  }
+  // Resume after focus changes or a dismissed map dialog.
+  setInterval(() => {
+    if (
+      online() &&
+      inWalk() &&
+      !document.hidden &&
+      !document.querySelector('dialog[open]') &&
+      $('#directory').hidden
+    )
+      travel.kick();
+  }, 500);
+  function resume() {
+    const p = self?.pose;
+    if (!p) return false;
+    go(p.zone, [p.x, p.z], travel.yaw);
+    self.pose.yaw = p.yaw;
+    travel.draw();
+    return true;
+  }
+  return {
+    get active() {
+      return online();
+    },
+    resume,
+    locationLabel,
+    viewChanged,
+    render,
+    stand,
+    resetView() {
+      if (self) self.pose = null;
+      lastSent = '';
+      nextSend = 0;
+    },
+  };
+}

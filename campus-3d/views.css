@@ -652,27 +652,3 @@
     min-height: 36px;
   }
 }
-.playDay {
-  display: none;
-  position: fixed;
-  top: calc(var(--edge) + 79px);
-  left: var(--edge);
-  z-index: 3;
-  padding: 10px 16px;
-  gap: 9px;
-  align-items: center;
-  background: #ffcf56;
-  color: #14372f;
-  font-weight: 700;
-  text-decoration: none;
-}
-body[data-view='orbit']:has(#directory[hidden]) .playDay {
-  display: inline-flex;
-}
-.playDay:hover { background: #ffe18f; }
-@media(max-width: 780px) {
-  .playDay { top: 135px; left: calc(var(--edge) + 50px); font-size: 13px; padding: 8px 11px; }
-}
-@media(max-height: 555px) {
-  .playDay { top: 67px; left: var(--edge); font-size: 12px; padding: 6px 10px; }
-}

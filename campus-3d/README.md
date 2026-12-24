@@ -5,9 +5,9 @@ The [live 3D map](https://rohitmittakola.github.io/ku-navigator/campus-3d/) runs
 The map starts in **Orbit 360°** at Central Library. Select **Places** or search to jump to one of 44 named destinations. Click an unnamed building directly to inspect its mapped footprint. The numbers assigned to those buildings are model identifiers.
 
 - **Orbit 360°** locks onto the building. Drag horizontally to rotate, vertically to tilt, and pinch or scroll to zoom. Spin turns the camera continuously. Isolate removes surrounding objects, and Front faces the entrance.
-- **Walk** places the camera at 1.67 m. Tap open ground to walk straight to it, or use WASD, arrow keys or the joystick. Drag to look, turn with Q and E, and hold Shift or toggle Fast to run. A tap does not calculate a detour. Walk around obstructions manually. Reset returns to the selected place.
+- **Walk** places the guest camera at 1.67 m. Tap open ground to walk straight to it, or use WASD, arrow keys or the joystick. Drag to look, turn with Q and E, and hold Shift or toggle Fast to run. A tap does not calculate a detour. Walk around obstructions manually. Reset returns to the selected place.
 - **Fly** lets you move freely. E raises the camera, Q lowers it. You can also hold the on-screen arrows. Switching back to Walk lands on nearby open ground.
-- **Map** restores panning and the 2D/3D toggle. Overview frames the campus. Pan to a spot at a local zoom level and select Walk to explore from there.
+- **Map** restores panning and the 2D/3D toggle. Overview frames the campus. Guests can pan to a spot at a local zoom level and select Walk to explore from there. Signed-in players can switch back to Walk to resume their visit.
 
 Use **Direction** next to a place in Walk mode to track its approach while remaining at the current location. Tap the arrow to face it. Distances are straight-line estimates within the model. The inset map is north-up and shows your compass bearing. To start at a specific place, append `#walk/phule` or `#orbit/phule` to the preview URL, substituting the desired place ID.
 
@@ -15,14 +15,41 @@ The walking model uses ground-level collisions with building footprints, columns
 
 For the optional browser regression test, run `npm run build` and `node preview.test.cjs` in an environment with Playwright and Chrome available. The test opens the built page offline and checks rotation, movement, touch input and mode changes. It also checks each drive centreline at half-metre intervals against the same obstacles used by Walk, and verifies the entrance paths, indoor viewpoints and bridge. The view can turn from Informatics to its bus stop.
 
-## A Day at KU
+## Playing together
 
-Open [the game](./day.html) directly or select **Play** on the welcome screen or in Orbit view. This single-player story uses the campus model, fictional students and illustrative rooms. It has no live GPS component. The sequence runs from 5:45 AM to 7:30 PM, advancing as you finish each activity. The stack exercises draw on the [KU MCA syllabus](https://kakatiya.ac.in/web/course/complete_MCA_2025-26_SYLLABUS.pdf#page=12).
+Use **Join friends** in the 3D map. The old `day.html` link opens this same map. The timetable and points are gone. Guests can still explore and use GPS. Signing in adds an avatar to Walk with a third-person camera and optional first-person view.
 
-- Walk with WASD, arrow keys or the touch stick. Use Shift or Run to sprint. Drag to look. E or the action button follows a path and interacts when in range. Short ride covers longer trips. It leaves the activities for you to finish.
-- J opens **My day** for your ID, timetable, album and study breaks. M opens the map outside. Escape pauses. Gear is optional. The two library tasks award 75 XP each. Correct first attempts in class and lab each add 15 XP. The maximum is 730 XP.
-- The local save holds your chosen name, game position, progress and in-game snapshots until you finish or reset. Download postcards before leaving the results screen. Your best score, sprint record and sound preference persist on this device when browser storage is available.
-- The game uses a custom Three.js character rig and Tween.js for poses. The game and map share campus geometry and routing. Run `npm run build` after editing either. Commit both generated HTML files alongside the sources. With Chrome and Playwright available, run `node day.test.cjs` and `node day.test.cjs --mobile --perfect` to exercise two complete offline playthroughs.
+### Run a private preview
+
+From this directory with Node.js 22.12 or newer, run the commands below. Each invite command prints a one-time copy of a new random password. Use a different ID for every player.
+
+```sh
+npm ci
+npm run build
+node server.mjs invite friend1
+node server.mjs invite friend2
+npm start
+```
+
+Open [the map](http://127.0.0.1:4186/campus-3d/#friends) in two windows on this computer and sign in with different IDs. A player picks a unique campus name once and can change characters at each login. To reserve a specific name in advance, use `node server.mjs invite friend3 "Campus Name"`. There is no public registration. An account can have one session at a time. Sessions end on refresh, sign-out, disconnect or after 12 hours. One campus supports up to eight signed-in students.
+
+- **Walk** with WASD, arrow keys, tap-to-walk or the stick. Hold Shift or tap Fast to run. Press Space or tap Jump. Drag to turn the camera.
+- **Friends** shows names and virtual locations. Choose **Meet** to appear next to a student. **Hangouts** opens campus spots and furnished interiors. The checked-shirt student starts at Babu Jagjeevan Ram Hostel. The student in a kurti and chunni starts at Jasmine Hostel, a fictional private hostel outside Gate 1. Its building and Room 204 are artistic additions excluded from GPS destinations.
+- **Actions** includes waving, sitting, having chai, studying, changing accessories and switching perspective. These actions are optional.
+- **Chat** is visible to everyone signed in. The server does not persist chat history or coordinates. Other players see only virtual poses and avatar names. GPS readings stay local.
+- **Join voice** asks for microphone permission and starts muted. Everyone in the call can hear unmuted participants. WebRTC sends audio directly between peers where possible. Leave voice to release the microphone. Text chat continues without it.
+
+### Running on a network
+
+GitHub Pages can serve the compiled map alone. Multiplayer needs the Node process with the WebSocket endpoint at `/campus-3d/live`. The default server binds to loopback. For a remote deployment, use a dedicated HTTPS origin and a TLS reverse proxy with WebSocket upgrades. Set `KU_ORIGIN` to the exact public HTTPS origin without a trailing slash. Configure `PORT` and `KU_HOST` to match your private upstream. Keep the Node listener private. Use a single process for the shared room.
+
+Set `KU_DATA` to a persistent, private directory outside the web root for both the server and the invite command. It defaults to the git-ignored `.local` directory. Store passwords separately and privately. The server stores salted scrypt hashes and reserved names. Use a fresh account directory for production. No approval dashboard is included.
+
+Browser microphones require a [secure context](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). Set `KU_ICE_SERVERS` to a JSON array of WebRTC ICE server entries for network use. Defaults to direct connections for this local preview. Provide [TURN relay access](https://webrtc.org/getting-started/turn-server) for restrictive networks. The configuration is sent to authenticated clients, so use limited-lifetime credentials and keep the TURN signing secret outside that configuration.
+
+### Multiplayer test
+
+With Chrome installed and Python Playwright available (`python -m pip install playwright`), run `python shared_test.py` after a build. The check starts a temporary loopback server, creates disposable invitations and uses simulated microphones in isolated browser sessions. It exercises login, reserved names, duplicate session rejection, desktop and touch jumps, accessories, chat, voice, room visits, map switching and sign-out.
 
 ## Live GPS
 
