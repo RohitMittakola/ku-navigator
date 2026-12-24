@@ -264,7 +264,7 @@ export function student(parent, look = 'checks') {
   blob.position.y = 0.035;
   blob.scale.set(0.34, 0.28, 1);
   root.add(blob);
-  const mix = { sit: 0, sleep: 0, sip: 0, study: 0, wave: 0 };
+  const mix = { sit: 0, sleep: 0, sip: 0, study: 0, wave: 0, crouch: 0, dance: 0 };
   let tween,
     phase = 0;
   function pose(name, instant = false) {
@@ -274,6 +274,8 @@ export function student(parent, look = 'checks') {
       sleep: +(name === 'sleep'),
       sip: +(name === 'tea'),
       wave: +(name === 'wave'),
+      crouch: +(name === 'crouch'),
+      dance: +(name === 'dance'),
     };
     tween?.stop();
     if (instant) Object.assign(mix, goal);
@@ -290,6 +292,9 @@ export function student(parent, look = 'checks') {
     rig.position.y = 0.91 + bounce - 0.372 * sit - 0.08 * sleep;
     rig.rotation.x = (-Math.PI / 2) * sleep;
     chest.rotation.x = (moving ? 0.12 : 0) + study * 0.105;
+    rig.position.y -= 0.33 * mix.crouch + 0.068 * mix.dance * Math.abs(sin(t * 6));
+    chest.rotation.x += 0.36 * mix.crouch;
+    chest.rotation.z = 0.21 * mix.dance * sin(t * 6);
     chest.rotation.y = moving ? -0.105 * cos(phase) : 0.035 * sin(t * 0.9);
     head.rotation.x = 0.045 * sin(t * 1.8) + 0.075 * study - 0.126 * sip;
     head.rotation.y = moving ? 0 : 0.125 * sin(t * 0.86);
@@ -306,6 +311,8 @@ export function student(parent, look = 'checks') {
       thigh.rotation.x = -1.54 * sit + swing * 0.58 - flex * 0.37;
       thigh.rotation.x -= air * (s > 0 ? 0.98 : 0.29);
       shin.rotation.x = 1.53 * sit + flex + air * 0.81;
+      thigh.rotation.x -= 0.93 * mix.crouch;
+      shin.rotation.x += 1.86 * mix.crouch;
       shoe.rotation.x = -thigh.rotation.x - shin.rotation.x;
       const drink = s < 0 ? sip : 0;
       const sipping = drink * (0.5 + 0.5 * cos(t * 2));
@@ -319,7 +326,9 @@ export function student(parent, look = 'checks') {
         0.05 * study * sin(t * 9 + s);
       arm.rotation.z = s * (0.09 + 0.03 * sin(t * 2.1) - 0.13 * study - 0.37 * drink - 0.27 * sipping);
       elbow.rotation.x -= 0.38 * sipping;
-      arm.rotation.z += air * 0.77 * s;
+      arm.rotation.z += air * 0.77 * s + mix.dance * s * (1.85 + 0.52 * sin(t * 6 + s));
+      arm.rotation.x -= 0.7 * mix.crouch;
+      elbow.rotation.x -= 0.65 * mix.dance;
       if (s === 1) {
         arm.rotation.z += s * mix.wave * 1.93;
         elbow.rotation.z = s * mix.wave * (0.93 + 0.33 * sin(t * 5));

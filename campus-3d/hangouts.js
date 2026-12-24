@@ -1,3 +1,4 @@
+import { makeHall } from './halls.js';
 import { places } from './places.js';
 import { node, box, tube, oval, label } from './student.js';
 import { chai, makeRoom } from './sets.js';
@@ -22,6 +23,8 @@ export const doors = {
   hall: at('auditorium', 0, 8),
 };
 export const interiors = {
+  informatics: ['Informatics hall', 'mca'],
+  stacks: ['Central Library', 'library'],
   dorm: ['Babu · Room 107', 'babu'],
   private: ['Private hostel · Room 204', 'privateGate'],
   wash: ['Washroom', 'babu'],
@@ -80,7 +83,7 @@ export function hangouts(scene, campus, collision) {
     height,
     room(id) {
       if (!rooms.has(id)) {
-        const r = makeRoom(id);
+        const r = ['stacks', 'informatics'].includes(id) ? makeHall(id) : makeRoom(id);
         r.id = id;
         if (r.setTime) r.setTime('09:30');
         rooms.set(id, r);

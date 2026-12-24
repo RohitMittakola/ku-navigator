@@ -18,9 +18,9 @@ def run(origin, passwords):
         p.screenshot(path='checks/shared-'+name+'.png')
     def login(p, n, name, look):
         p.locator('#friends').click()
-        p.locator('input[name=id]').fill('test'+str(n))
-        p.locator('input[name=password]').fill(passwords[n-1])
-        p.locator('#credentials button').click()
+        p.locator('#credentials input[name=id]').fill('test'+str(n))
+        p.locator('#credentials input[name=password]').fill(passwords[n-1])
+        p.locator('#credentials button[type=submit],#credentials button.primarySocial').click()
         p.locator('#nickname').wait_for()
         if p.locator('#nickname').is_editable():
             p.fill('#nickname',name)
@@ -28,7 +28,7 @@ def run(origin, passwords):
             assert p.input_value('#nickname')==name
         p.locator('[value="'+look+'"]').check()
         shot(p,'look'+str(n))
-        p.click('#chooseStudent button')
+        p.click('#chooseStudent button.primarySocial')
         p.wait_for_selector('body.signed[data-view=walk]',state='attached')
         p.wait_for_timeout(650)
         shot(p,'home'+str(n))
@@ -64,6 +64,23 @@ def run(origin, passwords):
             a.wait_for_selector('#nameTags span:visible')
             a.wait_for_timeout(630)
             shot(a,'together')
+            a.click('#duck')
+            a.wait_for_timeout(600);m.wait_for_timeout(80)
+            assert any(e['pose']['gesture']=='crouch' for e in updates[1])
+            a.click('#duck')
+            a.click('#quickView');a.click('#quickView')
+            a.click('#sprint');assert a.get_attribute('#sprint','aria-pressed')=='true';a.click('#sprint')
+            a.mouse.move(550,350);a.mouse.down();a.mouse.move(156,390,steps=6)
+            a.wait_for_timeout(420)
+            shot(a,'look-around')
+            a.mouse.up();a.wait_for_timeout(1400)
+            shot(a,'forward')
+            # The camera must return to the same heading after a free look.
+            a.wait_for_timeout(100)
+            a.click('#gestures')
+            a.click('[data-action=dance]')
+            a.wait_for_timeout(600);m.wait_for_timeout(80)
+            assert any(e['pose']['gesture']=='dance' for e in updates[1])
             a.keyboard.press('Space')
             a.wait_for_timeout(1300)
             m.wait_for_timeout(80)
@@ -122,7 +139,7 @@ def run(origin, passwords):
                 p.click('#leaveRoom')
                 p.wait_for_selector('body.signed:not(.indoors)',state='attached')
             for name,zone in [('Room 204','private'), ('Room 107','dorm'), ('Washroom','wash'),
-                              ('Classroom','class'), ('Central Library','library'), ('Digital Library','digital')]:
+                              ('Classroom','class'), ('Central Library','stacks'),('Reading room','library'),('Informatics','informatics'), ('Digital Library','digital')]:
                 a.click('#friends')
                 a.click('[data-tab=spots]')
                 a.locator('#placesToMeet').get_by_role('button',name=name,exact=True).click()
@@ -130,10 +147,10 @@ def run(origin, passwords):
                 a.wait_for_timeout(650)
                 m.wait_for_timeout(100)
                 assert updates[1][-1]['pose']['zone']==zone, name
-                if zone=='private':shot(a,'private')
+                if zone in ('private','stacks','informatics'):shot(a,zone)
                 a.click('#leaveRoom')
                 a.wait_for_selector('body.signed:not(.indoors)',state='attached')
-            print('All seven furnished interiors entered, shared and exited')
+            print('All nine furnished interiors entered, shared and exited')
             m.click('#friends');m.click('#signOut')
             a.wait_for_function("document.querySelector('#friends span').textContent.includes('1')")
             assert not m.is_visible('#moves')

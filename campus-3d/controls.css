@@ -1,0 +1,264 @@
+/* Keep the centre of the scene clear for walking and two-thumb play. */
+body.signed[data-view='walk'] #moves {
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  max-width: none;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  --circle: 60px;
+  --step: 68px;
+  --base: max(74px, calc(env(safe-area-inset-bottom) + 56px));
+}
+#moves button,
+#moves #portals {
+  pointer-events: auto;
+}
+body.signed #moves .pad {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  width: var(--circle);
+  height: var(--circle);
+  border-radius: 50%;
+  border: 1.5px solid #ffffffe6;
+  background: #0b302ed1;
+  box-shadow:
+    0 3px 13px #132a2a40,
+    inset 0 0 0 3px #ffffff14;
+  font-size: 11px;
+  font-weight: 700;
+  color: white;
+  padding: 0;
+  line-height: 1;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#moves .pad svg {
+  height: 24px;
+  width: 24px;
+  stroke: currentColor;
+  stroke-width: 1.95;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+body.signed #moves .pad:active,
+body.signed #moves .pad[aria-pressed='true'],
+body.signed #moves #jump {
+  background: #ffcf63;
+  color: #173832;
+  border-color: #fff1b7;
+}
+#moves .pad:active {
+  transform: scale(0.94);
+}
+#jump {
+  bottom: calc(var(--base) + var(--step) * 0.65);
+  right: var(--edge);
+}
+#moves #jump {
+  width: calc(var(--circle) + 9px);
+  height: calc(var(--circle) + 9px);
+}
+#duck {
+  bottom: var(--base);
+  right: calc(var(--edge) + var(--step) + 1px);
+}
+#gestures {
+  bottom: calc(var(--base) + var(--step) * 1.12);
+  right: calc(var(--edge) + var(--step) + 1px);
+}
+#freeLook {
+  bottom: calc(var(--base) + var(--step) * 1.85);
+  right: var(--edge);
+  cursor: grab;
+}
+#quickView {
+  bottom: calc(var(--base) + var(--step) * 2.22);
+  right: calc(var(--edge) + var(--step) + 1px);
+}
+#sprint {
+  left: calc(var(--edge) + 37px);
+  bottom: calc(var(--base) + 136px);
+}
+#portals {
+  position: absolute;
+  display: flex;
+  gap: 6px;
+  left: 50%;
+  bottom: calc(var(--base) + 16px);
+  transform: translateX(-50%);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#portals button {
+  white-space: nowrap;
+}
+#portals #enterRoom {
+  background: #114b41;
+  color: white;
+}
+body.signed[data-view='walk'] #speed,
+body.signed[data-view='walk'] #hints {
+  display: none;
+}
+body.signed[data-view='walk'] #travelTools {
+  bottom: 22px;
+}
+body.signed[data-view='walk']
+  #travelTools:not(:has(#restart:not([hidden]), #visit:not([hidden]), #halt:not([hidden]))) {
+  display: none;
+}
+body.signed[data-view='walk'] #travelTools button {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+body.signed[data-view='walk'] #actionsMenu {
+  bottom: 120px;
+  right: calc(var(--edge) + 152px);
+  z-index: 6;
+}
+body.signed #socialNotice {
+  bottom: 36px;
+}
+body.signed #social {
+  z-index: 8;
+}
+@media (max-width: 780px) {
+  body.signed[data-view='walk'] #moves {
+    --circle: 51px;
+    --step: 57px;
+    --base: 69px;
+  }
+  #moves .pad svg {
+    height: 20px;
+    width: 20px;
+  }
+  body.signed #moves .pad {
+    font-size: 10px;
+  }
+  #sprint {
+    left: 39px;
+    bottom: calc(var(--base) + 100px);
+  }
+  #portals {
+    bottom: calc(var(--base) + 190px);
+    width: 96%;
+  }
+  #moves #portals button {
+    font-size: 12px;
+    min-height: 35px;
+    padding: 7px 11px;
+  }
+  body.signed[data-view='walk'] #actionsMenu {
+    bottom: 105px;
+    right: 12px;
+  }
+  body.signed #socialNotice {
+    bottom: 12px;
+    max-width: 86vw;
+    font-size: 12px;
+    padding: 8px 11px;
+  }
+}
+@media (max-height: 540px) {
+  body.signed[data-view='walk'] #moves {
+    --base: 34px;
+    --circle: 46px;
+    --step: 50px;
+  }
+  body.signed #moves .pad {
+    font-size: 9px;
+  }
+  #moves .pad svg {
+    height: 19px;
+    width: 19px;
+  }
+  #sprint {
+    left: 123px;
+    bottom: 108px;
+  }
+  #portals {
+    bottom: 22px;
+    width: 55%;
+  }
+  body.signed[data-view='walk'] #travelTools {
+    bottom: 2px;
+  }
+  body.signed[data-view='walk'] #locator {
+    display: none;
+  }
+  body.signed[data-view='walk'] #socialBar {
+    top: 85px;
+    right: 12px;
+  }
+  body.signed[data-view='walk'] #actionsMenu {
+    bottom: 16px;
+    top: auto;
+    max-height: 75dvh;
+  }
+}
+body.indoors:not(.signed) #moves {
+  position: fixed;
+  inset: 0;
+  max-width: none;
+  pointer-events: none;
+  --base: 85px;
+}
+body.indoors:not(.signed) #moves .pad,
+body.indoors #hints {
+  display: none;
+}
+body.indoors:not(.signed) #portals {
+  pointer-events: auto;
+}
+body.signed[data-view='walk'] #moves #portals button {
+  background: #134c43;
+  color: white;
+}
+body.signed[data-view='walk'] #moves #portals #leaveRoom {
+  background: #fff9ef;
+  color: #113832;
+}
+@media (max-height: 540px) {
+  body.indoors:not(.signed) #portals {
+    bottom: 30px;
+  }
+}
+body.signed #moves #gestures {
+  background: #0b302ed1;
+  color: white;
+}
+body.signed[data-view='walk'] #moves #portals #nextRoom {
+  background: #ffce5c;
+  color: #113832;
+}
+body.indoors:not(.signed) #moves #portals button {
+  font-size: 13px;
+}
+body.indoors #travelTools:not(:has(#halt:not([hidden]))) {
+  display: none;
+}
+body.signed #moves #portals {
+  pointer-events: none;
+}
+body.signed #moves #portals button {
+  pointer-events: auto;
+}
+@media (max-width: 780px) {
+  body.signed #socialNotice {
+    bottom: calc(100dvh - 242px);
+    font-size: 12px;
+    max-width: 72vw;
+  }
+  body.signed.indoors #socialNotice {
+    bottom: calc(100dvh - 282px);
+  }
+}

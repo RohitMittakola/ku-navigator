@@ -24,7 +24,9 @@ const html = read('shell.html', 'utf8')
       read('style.css', 'utf8') +
       read('views.css', 'utf8') +
       read('gps.css', 'utf8') +
-      read('social.css', 'utf8'),
+      read('social.css', 'utf8') +
+      read('controls.css', 'utf8') +
+      read('accounts.css', 'utf8'),
   )
   .replace('<!-- social -->', () => read('social.html', 'utf8'))
   .replace('/* app */', () => app.outputFiles[0].text.replaceAll('</script', '<\\/script'))

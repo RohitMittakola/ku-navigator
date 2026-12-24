@@ -83,6 +83,9 @@ export function nearest({ x, z }) {
 export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   const camera = new T.PerspectiveCamera(65, 1, 0.075, 1800);
   const pos = new T.Vector3();
+  let glance = 0,
+    tilt = 0;
+  const following = () => mode === 'walk' && shared?.active;
   let shared,
     room = null,
     outside = null,
@@ -105,6 +108,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     room = null;
     document.body.classList.remove('indoors');
     $('#leaveRoom').hidden = true;
+    if (!shared.active) $('#moves').hidden = true;
   }
   function enterRoom(next, at, heading = 0) {
     stop();
@@ -118,6 +122,8 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     jump = velocity = 0;
     document.body.classList.add('indoors');
     $('#leaveRoom').hidden = false;
+    $('#moves').hidden = false;
+    shared.nearby(pos, room);
     shared.stand();
     draw();
     kick();
@@ -140,7 +146,12 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   function message(text) {
     clearTimeout(notice);
     $('#instructions').textContent =
-      text || (mode === 'walk' ? 'Tap the ground to walk · Drag to look' : 'Drag to look around');
+      text ||
+      (following()
+        ? 'Drag to look · Release to face forward'
+        : mode === 'walk'
+          ? 'Tap the ground to walk · Drag to look'
+          : 'Drag to look around');
     if (text && !goal.visible) notice = setTimeout(() => message(), 2100);
   }
   function cancelGoal(note) {
@@ -347,9 +358,12 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     const groundY = height(pos.x, pos.z);
     pos.y = mode === 'walk' ? eye + groundY : Math.max(eye + groundY, pos.y);
     camera.position.copy(pos);
-    camera.rotation.set(pitch, yaw, 0, 'YXZ');
-    if (mode === 'walk' && shared?.active) shared.render(camera, pos, room, yaw, pitch, jump, groundY);
-    paint(camera, yaw, undefined, undefined, room?.scene);
+    const azimuth = yaw + glance,
+      elevation = pitch + tilt;
+    camera.rotation.set(elevation, azimuth, 0, 'YXZ');
+    if (mode === 'walk' && shared?.active)
+      shared.render(camera, pos, room, azimuth, elevation, jump, groundY, yaw);
+    paint(camera, azimuth, undefined, undefined, room?.scene);
     if (!room) locator();
     lastDraw = performance.now();
   }
@@ -368,12 +382,14 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     }
     keys.clear();
     drag = null;
+    glance = tilt = 0;
     axes.side = axes.ahead = axes.lift = 0;
     knob.style.transform = '';
     stick.classList.remove('held');
   }
   function switchSpeed(value) {
     fast = value;
+    $('#sprint').setAttribute('aria-pressed', String(fast));
     $('#speed').classList.toggle('active', fast);
     $('#speed').setAttribute('aria-pressed', String(fast));
   }
@@ -480,6 +496,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       origin.copy(pos);
     }
     mode = next;
+    if (following()) pitch = 0;
     message();
     $('#speedHint').textContent = matchMedia('(pointer: coarse)').matches
       ? flying
@@ -490,8 +507,8 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
         : 'WASD to move · Q / E to turn · Shift to run';
     if (shared?.active && !flying)
       $('#speedHint').textContent = matchMedia('(pointer:coarse)').matches
-        ? 'Use the stick to move · Fast to run'
-        : 'WASD to move · Shift to run · Space to jump';
+        ? 'Steer with the stick · Sprint to run'
+        : 'W/S move · A/D turn · Shift run · Space jump';
     resize();
     kick();
   }
@@ -502,9 +519,16 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     previous = time;
     const held = (...codes) => Number(codes.some((k) => keys.has(k)));
     const ahead = axes.ahead + held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown');
-    const side = axes.side + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
+    let side = axes.side + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
     const lift = axes.lift + held('KeyE') - held('KeyQ');
     const flying = mode === 'fly';
+    if (following() && !drag && (glance || tilt)) {
+      const decay = Math.exp(-dt * 11);
+      glance *= decay;
+      tilt *= decay;
+      if (Math.abs(glance) + Math.abs(tilt) < 0.001) glance = tilt = 0;
+      draw();
+    }
     if (!ahead && !side && !lift && !goal.visible && !velocity && !jump) {
       if (!flying && shared?.active) {
         if (time - lastDraw > 45) draw();
@@ -521,6 +545,11 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       }
     }
     if (!flying) yaw -= lift * dt * 1.85;
+    if (following()) {
+      yaw -= side * dt * 2.35;
+      side = 0;
+      if (goal.visible) yaw = Math.atan2(pos.x - goal.position.x, pos.z - goal.position.z);
+    }
     const boost = fast || held('ShiftLeft', 'ShiftRight');
     const speed = flying ? (boost ? 64 : 18) : boost ? 7.8 : 2.65;
     const step = (speed * dt) / Math.max(1, hypot(side, ahead, flying ? lift : 0));
@@ -611,37 +640,49 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   window.addEventListener('blur', stop);
   window.addEventListener('focus', kick);
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : kick()));
-  canvas.addEventListener('pointerdown', (e) => {
-    if (!mode || drag) return;
-    dismiss();
-    canvas.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0 };
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (!mode || drag?.id !== e.pointerId) return;
-    const factor = 3.8 / Math.max(460, Math.min(innerWidth, innerHeight));
-    drag.travel += hypot(e.clientX - drag.x, e.clientY - drag.y);
-    yaw -= (e.clientX - drag.x) * factor;
-    pitch = clamp(pitch - (e.clientY - drag.y) * factor, -1.55, 1.55);
-    drag.x = e.clientX;
-    drag.y = e.clientY;
-    draw();
-  });
-  canvas.addEventListener('pointerup', (e) => {
-    if (
-      mode === 'walk' &&
-      drag?.id === e.pointerId &&
-      drag.travel < 6 &&
-      e.button === 0 &&
-      !axes.side &&
-      !axes.ahead &&
-      !keys.size
-    )
-      walkTo(e);
-  });
-  canvas.addEventListener('lostpointercapture', (e) => {
-    if (drag?.id === e.pointerId) drag = null;
-  });
+  for (const surface of [canvas, $('#freeLook')]) {
+    surface.addEventListener('pointerdown', (e) => {
+      if (!mode || drag) return;
+      dismiss();
+      surface.setPointerCapture(e.pointerId);
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0 };
+    });
+    surface.addEventListener('pointermove', (e) => {
+      if (!mode || drag?.id !== e.pointerId) return;
+      const factor = 3.8 / Math.max(460, Math.min(innerWidth, innerHeight));
+      drag.travel += hypot(e.clientX - drag.x, e.clientY - drag.y);
+      if (following()) {
+        glance = clamp(glance - (e.clientX - drag.x) * factor, -PI, PI);
+        tilt = clamp(tilt - (e.clientY - drag.y) * factor, -1.18, 1.1);
+      } else {
+        yaw -= (e.clientX - drag.x) * factor;
+        pitch = clamp(pitch - (e.clientY - drag.y) * factor, -1.55, 1.55);
+      }
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      draw();
+    });
+    surface.addEventListener('pointerup', (e) => {
+      if (
+        mode === 'walk' &&
+        drag?.id === e.pointerId &&
+        surface === canvas &&
+        drag.travel < 6 &&
+        e.button === 0 &&
+        !axes.side &&
+        !axes.ahead &&
+        !keys.size
+      )
+        walkTo(e);
+    });
+    surface.addEventListener('lostpointercapture', (e) => {
+      if (drag?.id === e.pointerId) {
+        drag = null;
+        kick();
+      }
+    });
+  }
+  $('#sprint').onclick = () => switchSpeed(!fast);
   const axis = (e) => {
     const b = stick.getBoundingClientRect(),
       r = b.width * 0.34;
@@ -704,6 +745,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     },
     north() {
       yaw = 0;
+      glance = tilt = 0;
       draw();
     },
     get atStart() {
@@ -711,6 +753,9 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     },
     get position() {
       return room ? outside : pos;
+    },
+    get roomID() {
+      return room?.id;
     },
     get yaw() {
       return yaw;

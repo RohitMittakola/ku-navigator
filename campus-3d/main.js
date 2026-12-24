@@ -99,7 +99,7 @@ function showDialog(title, body) {
 $('#brand').onclick = $('#info').onclick = () =>
   showDialog(
     'KU Navigator',
-    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. In Walk, choose Direction beside a search result to keep walking from your current spot. The arrow points straight at the destination. Tap it to turn. It does not plan a route around walls. Use Join friends to sign in with an invite. In Walk, press Space or tap Jump. Use Friends to meet up, visit hangouts or join voice muted. You can walk freely without a schedule. Enter takes you inside the auditorium, Phule Hostel, Babu Jagjeevan Ram Hostel or Common Mess. Use the same button to cycle through interior viewpoints. Reset returns you to the entrance.</p><em>GPS uses your device location only while GPS mode is open. The blue dot shows your fix and the circle shows its accuracy. Choose a destination to follow the blue line to a nearby road. The flag marks the building. Tap Recenter to follow your location again after panning. Stop GPS ends tracking. KU Navigator calculates routes on this device without saving or sending your location. Building positions and access roads are estimates. Check campus signs and use permitted paths.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). References include KU Navigator photos and Google Maps satellite and place views. Estimated details are described on the place cards.</p>',
+    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. In Walk, choose Direction beside a search result to keep walking from your current spot. The arrow points straight at the destination. Tap it to turn. It does not plan a route around walls. Use Join friends to request access. Send your code to Rohit and return in this browser after approval. With a student, use W/S to move, A/D to steer, and Space or Jump to jump. Drag the scene or Look to glance around. Release to face forward. Use the POV control to switch camera. Use Friends to meet up, visit hangouts or join voice muted. You can walk freely without a schedule. Enter opens walkable interpretations of Central Library and Informatics. You can visit the reading room, classroom and computer lab from their halls. Enter also takes you inside the auditorium, Phule Hostel, Babu Jagjeevan Ram Hostel or Common Mess. Use the same button to cycle through interior viewpoints. Reset returns you to the entrance.</p><em>GPS uses your device location only while GPS mode is open. The blue dot shows your fix and the circle shows its accuracy. Choose a destination to follow the blue line to a nearby road. The flag marks the building. Tap Recenter to follow your location again after panning. Stop GPS ends tracking. KU Navigator calculates routes on this device without saving or sending your location. Building positions and access roads are estimates. Check campus signs and use permitted paths.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). References include KU Navigator photos and Google Maps satellite and place views. Estimated details are described on the place cards.</p>',
   );
 $('#close').onclick = () => $('dialog').close();
 $('#details').onclick = $('#photo').onclick = () => {
@@ -130,7 +130,9 @@ function card() {
   $('#card').hidden = !p;
   if (!p) return;
   $('#visit').textContent = 'Enter';
-  $('#inside').hidden = $('#visit').hidden = !viewpoints[p.id];
+  const detailed = !!hallFor(p.id);
+  $('#inside').hidden = !viewpoints[p.id] && !detailed;
+  $('#visit').hidden = !viewpoints[p.id] && (!detailed || shared.active);
   const type = decorate($('#card'), p);
   $('#category').innerHTML = '<i>' + icon(type, 16) + '</i>' + p.category;
   $('#counter').textContent = p.index + 1 + ' / ' + (p.outline ? campus.outlines.length : places.length);
@@ -640,7 +642,12 @@ $('#in').onclick = () => move({ d: Math.max(controls.minDistance, state().d * 0.
 $('#out').onclick = () => move({ d: Math.min(controls.maxDistance, state().d * 1.42) });
 $('#elevation').oninput = (e) => move({ tilt: (90 - Number(e.target.value)) * rad }, true);
 $('#front').onclick = () => move({ a: selected.a, tilt: 1.36 });
+function hallFor(id) {
+  return id === 'mca' ? 'informatics' : id === 'library' ? 'stacks' : null;
+}
 function visit() {
+  const hall = hallFor(selected?.id);
+  if (hall) return shared.go(hall);
   const stops = viewpoints[selected?.id];
   if (!stops) return;
   const index = Math.max(

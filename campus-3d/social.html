@@ -22,8 +22,34 @@
   <button class="dismissSocial" aria-label="Close sign in">×</button>
   <div class="kicker">KU Navigator &nbsp; / &nbsp; Batchmates</div>
   <h2 id="loginTitle">Meet on campus</h2>
+  <div id="requestReceipt" hidden>
+    Send this code privately to Rohit.<strong id="pairCode"></strong>After approval, sign in with this browser
+    on this device.
+  </div>
+  <form id="requestForm" hidden>
+    <p>Ask Rohit to approve this browser. Send him your request code privately so he can verify you.</p>
+    <label
+      >Student ID<input
+        name="id"
+        required
+        minlength="3"
+        maxlength="32"
+        autocomplete="username"
+        autocapitalize="none"
+        placeholder="e.g. demo1"
+    /></label>
+    <label
+      >Campus name<input name="campusName" required minlength="2" maxlength="22" autocomplete="off"
+    /></label>
+    <label
+      >Password<input name="password" required type="password" maxlength="128" autocomplete="new-password"
+    /></label>
+    <small id="requestTip">Choose a password of at least 10 characters.</small>
+    <button class="primarySocial">Send request</button>
+    <button type="button" class="accountLink" id="backLogin">Back to sign in</button>
+  </form>
   <form id="credentials">
-    <p>Sign in with your invite to walk, chat and talk together.</p>
+    <p>Sign in from your approved browser to walk, chat and talk together.</p>
     <label
       >Student ID<input
         name="id"
@@ -42,7 +68,8 @@
         autocomplete="current-password"
     /></label>
     <button class="primarySocial">Sign in</button>
-    <small>Invite only · Your microphone starts off.</small>
+    <button type="button" class="accountLink" id="register">Request access</button>
+    <small>Batchmates only · Your microphone starts off.</small>
   </form>
   <form id="chooseStudent" hidden>
     <label
@@ -69,8 +96,22 @@
     </div>
     <small>Friends see your name and avatar location. Your GPS position stays private.</small>
     <button class="primarySocial">Enter campus</button>
+    <button type="button" id="ownerProfile" class="accountLink" hidden>Admin · Manage batchmates</button>
   </form>
   <div id="loginError" role="alert"></div>
+</dialog>
+<dialog id="memberAccess" aria-labelledby="adminTitle">
+  <div class="socialHead">
+    <h2 id="adminTitle">Batchmate access</h2>
+    <button id="closeOwner" aria-label="Close admin">×</button>
+  </div>
+  <p>
+    Confirm the student’s ID and name with them privately. Enter their eight-character code to approve this
+    browser. Revoking removes the account and ends its session.
+  </p>
+  <button id="refreshMembers">Refresh requests</button>
+  <p id="adminNote" role="alert"></p>
+  <div id="memberList"></div>
 </dialog>
 <section id="social" class="panel" hidden aria-label="Friends on campus">
   <div class="socialHead">
@@ -96,7 +137,7 @@
         ><button hidden id="listen">Enable audio</button>
       </div>
     </div>
-    <button id="signOut">Sign out</button>
+    <button id="ownerButton" hidden>Admin · Manage access</button> <button id="signOut">Sign out</button>
   </div>
   <div id="talk" hidden>
     <small>Campus chat · Visible to everyone online</small>
@@ -118,13 +159,50 @@
   </div>
 </section>
 <div id="moves" hidden>
-  <button id="leaveRoom" hidden>Outside</button>
-  <button id="enterRoom" hidden></button>
-  <button id="gestures">Actions</button>
-  <button id="jump">Jump ↑</button>
+  <div id="portals">
+    <button id="leaveRoom" hidden>Outside</button><button id="enterRoom" hidden></button
+    ><button id="nextRoom" hidden></button>
+  </div>
+  <button class="pad" id="sprint" aria-pressed="false">
+    <svg viewBox="0 0 24 24">
+      <circle cx="15" cy="4" r="2" />
+      <path d="M4 9h4l3-2 3 2 3 3h4M13 9l-4 6-6 2m7-4 5 3-2 6" /></svg
+    >Sprint
+  </button>
+  <button class="pad" id="freeLook" title="Drag to look around">
+    <svg viewBox="0 0 24 24">
+      <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
+      <circle cx="12" cy="12" r="3.5" /></svg
+    >Look
+  </button>
+  <button class="pad" id="quickView">
+    <svg viewBox="0 0 24 24">
+      <path d="M2 9V4h6m8 0h6v5M2 15v5h6m8 0h6v-5" />
+      <circle cx="12" cy="12" r="4" /></svg
+    ><span>1st POV</span>
+  </button>
+  <button class="pad" id="gestures">
+    <svg viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 9h.5M15.5 9h.5M7 14q5 7 10 0" /></svg
+    >Actions
+  </button>
+  <button class="pad" id="duck" aria-pressed="false">
+    <svg viewBox="0 0 24 24">
+      <circle cx="16" cy="5" r="2" />
+      <path d="M14 8l-7 5 8 2-3 5h5M13 9l2 3h6M9 14l-6 5h5" /></svg
+    >Crouch
+  </button>
+  <button class="pad" id="jump">
+    <svg viewBox="0 0 24 24">
+      <circle cx="12" cy="5" r="2" />
+      <path d="M4 3l5 6h6l5-6m-8 6v5l-5 4-3-3m8-1 5 7" /></svg
+    >Jump
+  </button>
 </div>
 <div id="actionsMenu" class="panel" hidden>
   <button data-action="wave">Wave</button>
+  <button data-action="dance">Dance</button><button id="quickChat">Chat</button>
   <button data-action="sit">Sit</button>
   <button data-action="tea">Sip chai</button>
   <button data-action="study">Study</button>

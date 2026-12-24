@@ -36,7 +36,6 @@ body:has(#directory:not([hidden])) #actionsMenu {
   border-radius: 20px;
 }
 #socialBar #micToggle,
-#moves #gestures,
 #moves #leaveRoom {
   background: #fffcf4;
 }

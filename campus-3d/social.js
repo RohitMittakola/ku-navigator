@@ -1,3 +1,4 @@
+import { accounts } from './accounts.js';
 import * as T from 'three';
 import { student } from './student.js';
 import { doors, hangouts, interiors } from './hangouts.js';
@@ -234,7 +235,16 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     prepare(person);
     if (person.voice) call.membership(person.id, true);
   }
+  let ticket = '',
+    attempt = 0,
+    retry,
+    lastID = '';
+  const access = accounts(send, connect);
   function disconnect() {
+    clearTimeout(retry);
+    ticket = '';
+    attempt = 0;
+    access.reset();
     call.leave();
     if (socket) {
       const old = socket;
@@ -246,6 +256,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     unread = 0;
     for (const id of actors.keys()) forget(id);
     first = false;
+    $('#quickView span').textContent = '1st POV';
     changeItem(0);
     $('#perspective').textContent = 'First person';
     lastSent = '';
@@ -280,7 +291,20 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
   }
   function onMessage(msg) {
     switch (msg.type) {
+      case 'members':
+        access.render(msg.users);
+        break;
+      case 'adminError':
+        $('#adminNote').textContent = msg.message;
+        break;
+      case 'requested': {
+        const id = lastID;
+        disconnect();
+        access.receipt(msg.code, id);
+        break;
+      }
       case 'verified':
+        access.role(msg.admin);
         login.hidden = true;
         profile.hidden = false;
         $('#loginTitle').textContent = 'Choose your student';
@@ -300,15 +324,33 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
         failure(msg.message);
         break;
       case 'welcome': {
+        const previous = self?.pose;
+        ticket = msg.ticket;
+        attempt = 0;
+        if (self) {
+          for (const id of actors.keys()) forget(id);
+        }
         self = msg.self;
+        access.role(msg.admin);
         call.init(self.id, msg.iceServers);
         world ??= hangouts(scene, campus, collision);
         document.body.classList.add('signed');
         $('#myName').textContent = self.name;
         local = prepare(self);
         msg.others.forEach(add);
-        dialog.close();
+        if (dialog.open) dialog.close();
         showRoster();
+        if (previous) {
+          self.pose = previous;
+          lastSent = '';
+          nextSend = 0;
+          if (inWalk()) {
+            travel.draw();
+            travel.kick();
+          } else send({ type: 'move', ...previous });
+          say('Reconnected · Voice can be rejoined in Friends');
+          return;
+        }
         const female = self.look === 'kurti';
         go(female ? 'privateGate' : 'babu');
         say(
@@ -356,37 +398,45 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
         break;
     }
   }
-  login.onsubmit = (e) => {
-    e.preventDefault();
+  function connect(msg) {
     error = '';
     $('#loginError').textContent = '';
-    if (!['https:', 'http:'].includes(location.protocol) || !window.isSecureContext)
-      return failure('Open the shared campus server on localhost or HTTPS to join.');
-    login.querySelector('button').disabled = true;
-    const ws = new WebSocket(
-      (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/campus-3d/live',
-    );
+    if (!['https:', 'http:'].includes(location.protocol) || !window.isSecureContext) {
+      disconnect();
+      return failure('Open KU Navigator on HTTPS or localhost to join.');
+    }
+    if (msg.id) lastID = msg.id;
+    const url = ['rohitmittakola.github.io', 'ku-campus-rohit.vercel.app'].includes(location.hostname)
+      ? 'wss://ku-campus-rohit.vercel.app/api/live'
+      : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/campus-3d/live';
+    const ws = new WebSocket(url);
     socket = ws;
     ws.onopen = () => {
-      if (socket !== ws) return;
-      send({
-        type: 'login',
-        id: login.elements.id.value.trim().toLowerCase(),
-        password: login.elements.password.value,
-      });
-      login.elements.password.value = '';
+      if (socket === ws) send(msg);
+      msg.password = '';
     };
     ws.onmessage = (e) => {
       if (socket === ws) onMessage(JSON.parse(e.data));
     };
-    ws.onclose = () => {
+    ws.onclose = (e) => {
       if (socket !== ws) return;
-      const logged = !!self;
+      socket = null;
+      if (self && ticket && e.code !== 4001 && attempt < 5) {
+        call.leave();
+        say('Reconnecting to campus…');
+        retry = setTimeout(() => connect({ type: 'resume', ticket }), 500 * 2 ** attempt++);
+        return;
+      }
+      const logged = !!self,
+        requested = msg.type === 'request';
       disconnect();
-      if (logged) say('Disconnected · Sign in again to rejoin');
-      else failure(error || 'Shared campus is offline. Check the server and try again.');
+      if (logged) say(error || 'Disconnected · Sign in again to rejoin');
+      else {
+        if (requested) $('#register').click();
+        failure(error || 'Shared campus is offline. Try again in a moment.');
+      }
     };
-  };
+  }
   profile.onsubmit = (e) => {
     e.preventDefault();
     $('#loginError').textContent = '';
@@ -396,7 +446,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
 
   // Only virtual positions produced by Walk are sent. GPS, Orbit and Fly cameras never produce poses.
   function go(key, spawn, angle) {
-    if (!self) return;
+    world ??= hangouts(scene, campus, collision);
     closePanel();
     const room = interiors[key],
       dest = room ? room[1] : key.replace(/Door$/, '');
@@ -404,7 +454,18 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       loc = !room && spawn ? [...spawn, angle] : portal;
     walk({ privateGate: 'gate1', tea: 'gate1', hall: 'auditorium' }[dest] || dest, loc);
     if (room) {
-      const at = spawn || [0, key === 'wash' ? 1.65 : ['private', 'dorm'].includes(key) ? 2.04 : 3.46];
+      const at = spawn || [
+        0,
+        ['stacks', 'informatics'].includes(key)
+          ? self
+            ? 7.22
+            : 8.6
+          : key === 'wash'
+            ? 1.65
+            : ['private', 'dorm'].includes(key)
+              ? 2.04
+              : 3.46,
+      ];
       travel.enterRoom(world.room(key), at, angle);
     }
   }
@@ -419,11 +480,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
           x = p.x + sin(a) * d,
           z = p.z + cos(a) * d;
         if (!obstacles.clear(x, z) || !obstacles.clear((x + p.x) / 2, (z + p.z) / 2)) continue;
-        go(inside ? p.zone : 'campus', [x, z], first ? a : p.yaw);
-        if (!first) {
-          self.pose.yaw = p.yaw - Math.sign(turn) * 0.16;
-          travel.draw();
-        }
+        go(inside ? p.zone : 'campus', [x, z], first ? a : p.yaw + PI);
         return;
       }
     go(inside ? p.zone : 'campus', [p.x, p.z], p.yaw);
@@ -435,7 +492,9 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     ['hall', 'Auditorium'],
     ['class', 'Classroom'],
     ['lab', 'Computer lab'],
-    ['library', 'Central Library'],
+    ['informatics', 'Informatics'],
+    ['stacks', 'Central Library'],
+    ['library', 'Reading room'],
     ['digital', 'Digital Library'],
     ['babu', 'Babu Hostel'],
     ['privateGate', 'Jasmine Hostel'],
@@ -451,16 +510,35 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
   }
   $('#meetMenu').onclick = () => openTab('spots');
   $('#leaveRoom').onclick = () => {
-    if (local?.person.pose) go((interiors[local.person.pose.zone]?.[1] || 'babu') + 'Door');
+    const dest = interiors[travel.roomID]?.[1];
+    if (dest) go(dest + 'Door');
   };
   $('#gestures').onclick = () => ($('#actionsMenu').hidden = !$('#actionsMenu').hidden);
   $('#perspective').onclick = () => {
     first = !first;
+    $('#quickView span').textContent = first ? '3rd POV' : '1st POV';
     $('#perspective').textContent = first ? 'Third person' : 'First person';
     closePanel();
     travel.draw();
   };
+  $('#quickView').onclick = () => $('#perspective').click();
+  $('#quickChat').onclick = () => {
+    openTab('talk');
+    chatInput.focus();
+  };
+  $('#duck').onclick = () => {
+    const crouching = gesture === 'crouch';
+    stand();
+    if (!crouching) {
+      gesture = 'crouch';
+      $('#duck').setAttribute('aria-pressed', 'true');
+    }
+    closePanel();
+    travel.draw();
+    travel.kick();
+  };
   const stand = () => {
+    if (gesture === 'crouch') $('#duck').setAttribute('aria-pressed', 'false');
     gesture = 'stand';
     until = 0;
   };
@@ -479,6 +557,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
   for (const b of document.querySelectorAll('[data-action]'))
     b.onclick = () => {
       travel.stop();
+      stand();
       gesture = b.dataset.action;
       until = gesture === 'wave' ? performance.now() + 2700 : 0;
       closePanel();
@@ -486,8 +565,15 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     };
   function nearby(pos, room) {
     const action = $('#enterRoom');
-    let dest;
+    let dest, second;
     if (room) {
+      if (room.id === 'stacks') dest = 'library';
+      if (room.id === 'library') dest = 'stacks';
+      if (room.id === 'informatics') {
+        dest = 'class';
+        second = 'lab';
+      }
+      if (['class', 'lab'].includes(room.id)) second = 'informatics';
       if (room.id === 'class') dest = 'lab';
       if (room.id === 'lab') dest = 'class';
       if (room.id === 'dorm') dest = 'wash';
@@ -496,8 +582,8 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       for (const [key, entry, d] of [
         ['babu', 'dorm', 24],
         ['privateGate', 'private', 17],
-        ['mca', 'class', 35],
-        ['library', 'library', 35],
+        ['mca', 'informatics', 35],
+        ['library', 'stacks', 35],
         ['digital', 'digital', 23],
       ]) {
         const [x, z] = doors[key];
@@ -506,6 +592,13 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
           break;
         }
       }
+    }
+    const other = $('#nextRoom');
+    other.hidden = !second;
+    if (second && other.dataset.dest !== second) {
+      other.dataset.dest = second;
+      other.textContent = locations.find(([k]) => k === second)[1];
+      other.onclick = () => go(second);
     }
     action.hidden = !dest;
     if (dest && action.dataset.dest !== dest) {
@@ -541,23 +634,14 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     a.tick(time, !snap && step > 0.003 ? step : 0, a.jump);
     root.visible = true;
   }
-  function render(camera, pos, room, yaw, pitch, jump, groundY) {
+  function render(camera, pos, room, yaw, pitch, jump, groundY, heading) {
     const now = performance.now(),
       dt = clamp((now - previousFrame) * 0.001, 0.001, 0.15);
     previousFrame = now;
     if (until && now >= until) stand();
     const zone = room?.id || 'campus',
       parent = room?.scene || scene;
-    const prev = self.pose,
-      dx = prev ? pos.x - prev.x : 0,
-      dz = prev ? pos.z - prev.z : 0;
-    const distance = hypot(dx, dz);
-    const facing =
-      !prev || prev.zone !== zone || distance > 2 || first
-        ? yaw + PI
-        : distance > 0.00001
-          ? atan2(dx, dz)
-          : prev.yaw;
+    const facing = heading + PI;
     const p = {
       x: pos.x,
       z: pos.z,
@@ -579,7 +663,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     nearby(pos, room);
     if (room) room.fan.rotation.y = now * 0.003;
     poseActor(local, p, parent, now, dt, true);
-    const seated = gesture === 'sit' || gesture === 'study';
+    const seated = gesture === 'sit' || gesture === 'study' || gesture === 'crouch';
     let fov = camera.aspect < 0.8 ? 81 : 65;
     if (!first) {
       const maxRange = room ? 3.18 : 4.12;
@@ -663,7 +747,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     const p = self?.pose;
     if (!p) return false;
     go(p.zone, [p.x, p.z], travel.yaw);
-    self.pose.yaw = p.yaw;
+
     travel.draw();
     return true;
   }
@@ -673,6 +757,8 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     },
     resume,
     locationLabel,
+    go,
+    nearby,
     viewChanged,
     render,
     stand,

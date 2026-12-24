@@ -1,0 +1,112 @@
+#signIn .accountLink,
+#ownerButton,
+#memberAccess #refreshMembers {
+  color: #146253;
+  background: #e4f1e9;
+  font-size: 14px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  margin-top: 9px;
+}
+#signIn .accountLink {
+  width: 100%;
+}
+#requestReceipt {
+  border-radius: 12px;
+  background: #e2f5ea;
+  padding: 12px 15px;
+  margin: 12px 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+#pairCode {
+  display: block;
+  letter-spacing: 3px;
+  font: 700 23px monospace;
+  color: #12594a;
+}
+#memberAccess {
+  max-height: 92dvh;
+  width: min(465px, 95vw);
+  border: none;
+  overflow: auto;
+  padding: 21px 22px;
+  background: #fffdf6;
+  color: #173d35;
+  border-radius: 24px;
+}
+#memberAccess::backdrop {
+  background: #102b29aa;
+  backdrop-filter: blur(7px);
+}
+#memberAccess h2 {
+  font-size: 25px;
+  letter-spacing: -0.8px;
+}
+#memberAccess p {
+  font-size: 14px;
+  line-height: 1.4;
+}
+#memberAccess h3 {
+  margin: 17px 0 7px;
+  font-size: 15px;
+}
+#adminNote {
+  color: #a53625;
+  position: sticky;
+  top: 0;
+  background: #fffdf6;
+}
+#memberList form {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) auto auto;
+  gap: 7px;
+  border-top: 1px solid #183c3321;
+  padding: 10px 0;
+}
+#memberList strong,
+#memberList small {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+}
+#memberList input {
+  min-width: 0;
+  font: 600 15px monospace;
+  background: white;
+  border: 1px solid #1b4a4255;
+  border-radius: 9px;
+  padding: 7px;
+}
+#memberList button {
+  border-radius: 9px;
+  background: #104e40;
+  color: white;
+  padding: 9px;
+  font-size: 13px;
+}
+#memberList .removeMember {
+  background: #ffe3d8;
+  color: #942d1b;
+}
+#memberList small {
+  color: #526962;
+}
+#closeOwner {
+  font-size: 25px;
+  padding: 5px 12px;
+}
+#signIn #loginError:empty {
+  display: none;
+}
+#signIn #requestTip {
+  margin: 6px 0;
+}
+#signIn #register {
+  margin-bottom: 7px;
+}
+#memberAccess button:focus-visible {
+  outline: 3px solid #eda927;
+}
+#signIn input:disabled {
+  opacity: 0.65;
+}
