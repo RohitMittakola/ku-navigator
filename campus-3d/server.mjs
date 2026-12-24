@@ -44,7 +44,10 @@ const allowed = new Set(
       : ['http://localhost:' + port, 'http://127.0.0.1:' + port],
 );
 const iceServers = JSON.parse(
-  process.env.KU_ICE_SERVERS || (cloud ? '[{"urls":"stun:stun.l.google.com:19302"}]' : '[]'),
+  process.env.KU_ICE_SERVERS ||
+    (cloud
+      ? '[{"urls":["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302","stun:stun.cloudflare.com:3478"]}]'
+      : '[]'),
 );
 const files = new Map([
   ['/', '../index.html'],
@@ -283,6 +286,18 @@ function handle(ws, msg) {
     const other = room.get(msg.to);
     if (other && other !== ws && other.person.voice && p.voice)
       send(other, { type: 'signal', id: p.id, data: msg.data });
+  } else if (msg.type === 'audio' && p.voice && !p.muted) {
+    if (
+      typeof msg.data !== 'string' ||
+      msg.data.length > 6000 ||
+      !Number.isFinite(msg.rate) ||
+      msg.rate < 8000 ||
+      msg.rate > 48000
+    )
+      return;
+    for (const other of room.values())
+      if (other !== ws && other.person.voice)
+        send(other, { type: 'audio', id: p.id, data: msg.data, rate: msg.rate });
   }
 }
 sockets.on('connection', (ws, req) => {

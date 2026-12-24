@@ -67,7 +67,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
   function voiceDisplay() {
     const count = [...others.values()].filter((p) => p.voice).length + Number(call.joined);
     $('#voiceState').textContent = call.joined
-      ? 'Voice · ' + call.connected + ' connected'
+      ? 'Voice · ' + call.connected + ' connected' + (call.muted ? ' · Muted' : ' · Mic live')
       : count
         ? count + ' in campus voice'
         : 'Campus voice';
@@ -395,6 +395,9 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       }
       case 'signal':
         call.receive(msg.id, msg.data);
+        break;
+      case 'audio':
+        call.audio(msg.id, msg.data, msg.rate);
         break;
     }
   }

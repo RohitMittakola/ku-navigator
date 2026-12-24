@@ -1,4 +1,32 @@
-// One opt-in audio call per pair. The lower session ID offers, including on simultaneous joins.
+// One opt-in audio call per pair. Uses WebRTC P2P first and falls back to WebSocket audio relay when NAT blocks P2P.
+const RELAY_RATE = 16000;
+const CHUNK_SAMPLES = 2560;
+const muLawTable = new Float32Array(256);
+for (let i = 0; i < 256; i++) {
+  const u = ~i & 0xff;
+  const sign = u & 0x80;
+  const exp = (u >> 4) & 0x07;
+  const mantissa = u & 0x0f;
+  const mag = (((mantissa << 3) + 0x84) << exp) - 0x84;
+  muLawTable[i] = (sign ? -mag : mag) / 32768;
+}
+
+function encodeMuLaw(sample) {
+  let s = Math.max(-32635, Math.min(32635, (sample * 32767) | 0));
+  const sign = s < 0 ? 0x80 : 0;
+  if (s < 0) s = -s;
+  s += 0x84;
+  let exp = 7;
+  for (let mask = 0x4000; (s & mask) === 0 && exp > 0; mask >>= 1) exp--;
+  return (~(sign | (exp << 4) | ((s >> (exp + 3)) & 0x0f))) & 0xff;
+}
+
+function toBase64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+
 export function voice(send, report, paint) {
   const peers = new Map(),
     allowed = new Set();
@@ -6,19 +34,91 @@ export function voice(send, report, paint) {
     me,
     iceServers = [],
     waiting = false,
-    generation = 0;
+    generation = 0,
+    ctx,
+    sourceNode,
+    processor,
+    zeroGain,
+    phase = 0,
+    bufLen = 0,
+    blocked = false;
+  const outBuf = new Uint8Array(CHUNK_SAMPLES);
+
+  function ensureContext() {
+    if (!ctx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) ctx = new Ctx();
+    }
+    if (ctx?.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
+  }
+
+  function needsRelay() {
+    for (const link of peers.values()) if (link.relay && link.pc.connectionState !== 'connected') return true;
+    return false;
+  }
+
+  function teardownCapture() {
+    phase = 0;
+    bufLen = 0;
+    sourceNode?.disconnect();
+    processor?.disconnect();
+    zeroGain?.disconnect();
+    if (processor) processor.onaudioprocess = null;
+    sourceNode = processor = zeroGain = null;
+  }
+
+  function setupCapture(stream) {
+    teardownCapture();
+    const audioCtx = ensureContext();
+    if (!audioCtx) return;
+    sourceNode = audioCtx.createMediaStreamSource(stream);
+    processor = audioCtx.createScriptProcessor(2048, 1, 1);
+    zeroGain = audioCtx.createGain();
+    zeroGain.gain.value = 0;
+    const ratio = audioCtx.sampleRate / RELAY_RATE;
+    processor.onaudioprocess = (e) => {
+      if (!local || local !== stream || !local.getAudioTracks()[0]?.enabled || !needsRelay()) {
+        phase = 0;
+        bufLen = 0;
+        return;
+      }
+      const input = e.inputBuffer.getChannelData(0);
+      while (phase < input.length) {
+        const idx = phase | 0;
+        const frac = phase - idx;
+        const a = input[idx];
+        const b = idx + 1 < input.length ? input[idx + 1] : a;
+        outBuf[bufLen++] = encodeMuLaw(a + (b - a) * frac);
+        if (bufLen === CHUNK_SAMPLES) {
+          send({ type: 'audio', data: toBase64(outBuf), rate: RELAY_RATE });
+          bufLen = 0;
+        }
+        phase += ratio;
+      }
+      phase -= input.length;
+    };
+    sourceNode.connect(processor);
+    processor.connect(zeroGain);
+    zeroGain.connect(audioCtx.destination);
+  }
+
   function close(id) {
     const link = peers.get(id);
     if (!link) return;
     peers.delete(id);
+    clearTimeout(link.timer);
     link.pc.close();
     link.audio.srcObject = null;
     link.audio.remove();
     paint();
   }
+
   function leave() {
     generation++;
     waiting = false;
+    blocked = false;
+    teardownCapture();
     if (local) {
       local.getTracks().forEach((t) => t.stop());
       local = null;
@@ -27,21 +127,24 @@ export function voice(send, report, paint) {
     for (const id of peers.keys()) close(id);
     paint();
   }
+
   function announce() {
     send({ type: 'voice', on: true, muted: !local.getAudioTracks()[0].enabled });
     paint();
   }
+
   async function start() {
     if (local) return leave();
     if (waiting) return;
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection)
       return report('Voice needs HTTPS or localhost and microphone access.');
+    ensureContext();
     waiting = true;
     paint();
     const run = ++generation;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         video: false,
       });
       if (run !== generation) {
@@ -54,6 +157,7 @@ export function voice(send, report, paint) {
       track.onended = () => {
         if (local === stream) leave();
       };
+      setupCapture(stream);
       announce();
       // Wait for the server to confirm voice membership before making offers.
     } catch {
@@ -65,15 +169,23 @@ export function voice(send, report, paint) {
       }
     }
   }
+
   function ensure(id) {
     if (peers.has(id)) return peers.get(id);
     const pc = new RTCPeerConnection({ iceServers }),
       audio = document.createElement('audio');
     audio.autoplay = true;
-    audio.hidden = true;
+    audio.playsInline = true;
+    audio.style.cssText = 'position:fixed;width:0;height:0;opacity:0;pointer-events:none';
     document.body.append(audio);
-    const link = { pc, audio, pending: [], work: Promise.resolve() };
+    const link = { pc, audio, pending: [], work: Promise.resolve(), relay: false, timer: 0, nextTime: 0 };
     peers.set(id, link);
+    link.timer = setTimeout(() => {
+      if (peers.get(id) === link && pc.connectionState !== 'connected') {
+        link.relay = true;
+        paint();
+      }
+    }, 2500);
     const signal = (data) => {
       if (peers.get(id) === link) send({ type: 'signal', to: id, data });
     };
@@ -81,25 +193,35 @@ export function voice(send, report, paint) {
       if (e.candidate) signal({ candidate: e.candidate.toJSON() });
     };
     pc.ontrack = (e) => {
-      audio.srcObject = new MediaStream([e.track]);
+      audio.srcObject = e.streams?.[0] || new MediaStream([e.track]);
       audio.play().catch(() => {
         if (peers.get(id) === link) report('Tap Enable audio to hear the call.');
       });
     };
-    pc.onconnectionstatechange = () => {
+    const syncState = () => {
       if (peers.get(id) !== link) return;
-      if (pc.connectionState === 'failed')
-        report('Voice connection failed. Leave voice and rejoin, or use chat.');
+      if (pc.connectionState === 'connected') {
+        clearTimeout(link.timer);
+        link.relay = false;
+      } else if (pc.connectionState === 'failed' || pc.iceConnectionState === 'failed') {
+        clearTimeout(link.timer);
+        link.relay = true;
+      }
       paint();
     };
+    pc.onconnectionstatechange = syncState;
+    pc.oniceconnectionstatechange = syncState;
     pc.addTrack(local.getAudioTracks()[0], local);
     if (me < id)
       link.work = pc
         .setLocalDescription()
         .then(() => signal({ description: pc.localDescription }))
-        .catch(() => report('Could not start the call.'));
+        .catch(() => {
+          if (peers.get(id) === link) link.relay = true;
+        });
     return link;
   }
+
   function membership(id, on) {
     if (id === me) {
       if (on && local) for (const other of allowed) ensure(other);
@@ -113,6 +235,7 @@ export function voice(send, report, paint) {
     allowed.add(id);
     if (local) ensure(id);
   }
+
   function receive(id, data) {
     if (!local || !allowed.has(id) || !data) return;
     const link = ensure(id),
@@ -135,13 +258,64 @@ export function voice(send, report, paint) {
         }
       })
       .catch(() => {
-        if (peers.get(id) === link) report('Voice interrupted. Leave voice and rejoin.');
+        if (peers.get(id) === link) {
+          link.relay = true;
+          paint();
+        }
       });
   }
+
+  function audio(id, data, rate) {
+    if (
+      !local ||
+      !allowed.has(id) ||
+      typeof data !== 'string' ||
+      !Number.isFinite(rate) ||
+      rate < 8000 ||
+      rate > 48000
+    )
+      return;
+    const link = peers.get(id);
+    if (!link || link.pc.connectionState === 'connected') return;
+    if (!link.relay) {
+      clearTimeout(link.timer);
+      link.relay = true;
+      paint();
+    }
+    const audioCtx = ensureContext();
+    if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') {
+      if (!blocked) {
+        blocked = true;
+        report('Tap Enable audio to hear the call.');
+      }
+      return;
+    }
+    let raw;
+    try {
+      raw = atob(data);
+    } catch {
+      return;
+    }
+    if (!raw.length) return;
+    const abuf = audioCtx.createBuffer(1, raw.length, rate);
+    const ch = abuf.getChannelData(0);
+    for (let i = 0; i < raw.length; i++) ch[i] = muLawTable[raw.charCodeAt(i)];
+    const now = audioCtx.currentTime;
+    if (!link.nextTime || link.nextTime < now - 0.05 || link.nextTime > now + 0.5)
+      link.nextTime = now + 0.04;
+    const src = audioCtx.createBufferSource();
+    src.buffer = abuf;
+    src.connect(audioCtx.destination);
+    src.start(link.nextTime);
+    link.nextTime += abuf.duration;
+  }
+
   return {
     start,
     leave,
     receive,
+    audio,
     membership,
     init(self, servers) {
       me = self;
@@ -150,14 +324,18 @@ export function voice(send, report, paint) {
     },
     toggle() {
       if (!local) return;
+      ensureContext();
+      bufLen = 0;
       const t = local.getAudioTracks()[0];
       t.enabled = !t.enabled;
       announce();
     },
     listen() {
-      for (const { audio } of peers.values())
-        if (audio.srcObject)
-          audio.play().catch(() => report('Audio playback blocked. Check browser permissions.'));
+      blocked = false;
+      ensureContext();
+      for (const { audio: el } of peers.values())
+        if (el.srcObject)
+          el.play().catch(() => report('Audio playback blocked. Check browser permissions.'));
     },
     get joined() {
       return !!local;
@@ -169,7 +347,7 @@ export function voice(send, report, paint) {
       return !local?.getAudioTracks()[0]?.enabled;
     },
     get connected() {
-      return [...peers.values()].filter((v) => v.pc.connectionState === 'connected').length;
+      return [...peers.values()].filter((v) => v.pc.connectionState === 'connected' || v.relay).length;
     },
   };
 }
