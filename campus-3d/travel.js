@@ -531,7 +531,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     }
     if (!ahead && !side && !lift && !goal.visible && !velocity && !jump) {
       if (!flying && shared?.active) {
-        if (time - lastDraw > 45) draw();
+        if (shared.animating || time - lastDraw > 45) draw();
         frame = requestAnimationFrame(tick);
       } else previous = 0;
       return;

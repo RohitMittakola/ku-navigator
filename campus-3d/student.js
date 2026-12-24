@@ -266,7 +266,9 @@ export function student(parent, look = 'checks') {
   root.add(blob);
   const mix = { sit: 0, sleep: 0, sip: 0, study: 0, wave: 0, crouch: 0, dance: 0 };
   let tween,
-    phase = 0;
+    phase = 0,
+    walk = 0,
+    lastTime = 0;
   function pose(name, instant = false) {
     const goal = {
       sit: +['sit', 'study', 'eat'].includes(name),
@@ -279,35 +281,38 @@ export function student(parent, look = 'checks') {
     };
     tween?.stop();
     if (instant) Object.assign(mix, goal);
-    else tween = new Tween(mix).to(goal, 390).easing(Easing.Quadratic.InOut).start();
+    else tween = new Tween(mix).to(goal, 260).easing(Easing.Quadratic.InOut).start();
   }
   function tick(time, step = 0, jump = 0) {
     tween?.update(time);
+    const dt = lastTime && time > lastTime ? Math.min(0.1, (time - lastTime) * 0.001) : 0;
+    lastTime = time;
     const { sin, cos } = Math,
       t = time * 0.001 + index;
     const moving = step > 0,
       { sit, sleep, study, sip } = mix;
+    walk += ((moving ? 1 : 0) - walk) * (dt ? 1 - Math.exp(-dt * 14) : 1);
     phase += step * 3.5;
-    const bounce = moving ? 0.054 * Math.abs(sin(phase)) : 0.006 * sin(t * 2);
+    const bounce = 0.054 * Math.abs(sin(phase)) * walk + 0.006 * sin(t * 2) * (1 - walk);
     rig.position.y = 0.91 + bounce - 0.372 * sit - 0.08 * sleep;
     rig.rotation.x = (-Math.PI / 2) * sleep;
-    chest.rotation.x = (moving ? 0.12 : 0) + study * 0.105;
+    chest.rotation.x = 0.12 * walk + study * 0.105;
     rig.position.y -= 0.33 * mix.crouch + 0.068 * mix.dance * Math.abs(sin(t * 6));
     chest.rotation.x += 0.36 * mix.crouch;
     chest.rotation.z = 0.21 * mix.dance * sin(t * 6);
-    chest.rotation.y = moving ? -0.105 * cos(phase) : 0.035 * sin(t * 0.9);
+    chest.rotation.y = -0.105 * cos(phase) * walk + 0.035 * sin(t * 0.9) * (1 - walk);
     head.rotation.x = 0.045 * sin(t * 1.8) + 0.075 * study - 0.126 * sip;
-    head.rotation.y = moving ? 0 : 0.125 * sin(t * 0.86);
+    head.rotation.y = 0.125 * sin(t * 0.86) * (1 - walk);
     const air = Math.min(1, jump * 2.7);
     blob.position.y = 0.035 - jump;
     blob.visible = sleep < 0.5;
-    scarf.rotation.x = moving ? 0.18 + 0.08 * sin(phase) : 0.028 + 0.026 * sin(t * 2);
-    braid.rotation.z = moving ? 0.12 * sin(phase) : 0.04 * sin(t);
+    scarf.rotation.x = (0.18 + 0.08 * sin(phase)) * walk + (0.028 + 0.026 * sin(t * 2)) * (1 - walk);
+    braid.rotation.z = 0.12 * sin(phase) * walk + 0.04 * sin(t) * (1 - walk);
     skirt.rotation.x = -1.47 * sit - 0.29 * air;
-    skirt.scale.z = 1 + (moving ? 0.56 : 0) + air * 0.4;
+    skirt.scale.z = 1 + 0.56 * walk + air * 0.4;
     for (const { s, arm, elbow, thigh, shin, shoe } of sides) {
-      const swing = moving ? s * cos(phase) : 0,
-        flex = moving ? Math.max(0, -s * sin(phase)) * 0.81 : 0;
+      const swing = s * cos(phase) * walk,
+        flex = Math.max(0, -s * sin(phase)) * 0.81 * walk;
       thigh.rotation.x = -1.54 * sit + swing * 0.58 - flex * 0.37;
       thigh.rotation.x -= air * (s > 0 ? 0.98 : 0.29);
       shin.rotation.x = 1.53 * sit + flex + air * 0.81;
@@ -319,7 +324,7 @@ export function student(parent, look = 'checks') {
       arm.rotation.x = -swing * 0.58 - 0.29 * sit - 0.33 * study - 1.14 * drink;
       elbow.rotation.x =
         -0.12 -
-        (moving ? 0.52 : 0) -
+        0.52 * walk -
         0.98 * sit -
         0.43 * study -
         1.21 * drink +

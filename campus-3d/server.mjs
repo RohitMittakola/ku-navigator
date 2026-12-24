@@ -107,6 +107,7 @@ server.on('upgrade', (req, socket, head) => {
   ) {
     return socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
   }
+  socket.setNoDelay?.(true);
   sockets.handleUpgrade(req, socket, head, (ws) => sockets.emit('connection', ws, req));
 });
 const room = new Map(),

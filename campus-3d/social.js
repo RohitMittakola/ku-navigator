@@ -42,7 +42,9 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     world,
     first = false,
     lastSent = '',
+    lastPose = null,
     nextSend = 0,
+    visibleOthers = false,
     notice,
     tab = 'people',
     unread = 0,
@@ -231,6 +233,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     call.membership(id, false);
   }
   function add(person) {
+    if (person.pose) person.buffer = [{ t: performance.now(), pose: person.pose }];
     others.set(person.id, person);
     prepare(person);
     if (person.voice) call.membership(person.id, true);
@@ -260,7 +263,9 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     changeItem(0);
     $('#perspective').textContent = 'First person';
     lastSent = '';
+    lastPose = null;
     nextSend = 0;
+    visibleOthers = false;
     $('#messages').replaceChildren();
     $('#myName').textContent = '';
     document.body.classList.remove('signed');
@@ -378,9 +383,24 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       case 'move': {
         const person = others.get(msg.id);
         if (!person) break;
-        const changed = !person.pose || locationLabel(person.pose) !== locationLabel(msg.pose);
+        const prev = person.pose;
+        const changed = !prev || locationLabel(prev) !== locationLabel(msg.pose);
         person.pose = msg.pose;
+        const now = performance.now();
+        const buf = (person.buffer ??= []);
+        const last = buf[buf.length - 1]?.pose;
+        if (
+          !last ||
+          last.zone !== msg.pose.zone ||
+          hypot(last.x - msg.pose.x, last.z - msg.pose.z) > 6
+        ) {
+          buf.length = 0;
+          person.playhead = now;
+        }
+        buf.push({ t: now, pose: msg.pose });
+        if (buf.length > 10) buf.shift();
         if (changed) showRoster();
+        travel.kick();
         break;
       }
       case 'voice': {
@@ -611,13 +631,62 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     }
   }
   const v = new T.Vector3();
+  const round3 = (n) => Math.round(n * 1000) / 1000;
+  function sampleRemote(a, dt) {
+    const person = a.person;
+    const buf = person.buffer;
+    if (!buf?.length) return person.pose;
+    if (buf.length === 1) {
+      person.playhead = buf[0].t;
+      return buf[0].pose;
+    }
+    const oldest = buf[0].t,
+      newest = buf[buf.length - 1].t;
+    const target = newest - 90;
+    let head = (person.playhead ?? target) + dt * 1000;
+    const drift = target - head;
+    if (Math.abs(drift) > 260) head = target;
+    else head += drift * (1 - Math.exp(-dt * 6));
+    head = clamp(head, oldest, newest + 75);
+    person.playhead = head;
+    const latest = buf[buf.length - 1].pose;
+    if (head >= newest) {
+      const b = buf[buf.length - 1],
+        prev = buf[buf.length - 2];
+      const span = (b.t - prev.t) * 0.001;
+      const extra = Math.min(0.075, (head - newest) * 0.001);
+      if (span > 0.015 && span < 0.35 && extra > 0) {
+        const vx = clamp((b.pose.x - prev.pose.x) / span, -8.5, 8.5);
+        const vz = clamp((b.pose.z - prev.pose.z) / span, -8.5, 8.5);
+        return { ...latest, x: b.pose.x + vx * extra, z: b.pose.z + vz * extra };
+      }
+      return latest;
+    }
+    let i = buf.length - 2;
+    while (i > 0 && buf[i].t > head) i--;
+    const s0 = buf[i],
+      s1 = buf[i + 1];
+    const t0 = Math.max(s0.t, s1.t - 120);
+    const span = s1.t - t0;
+    const u = span > 0 ? clamp((head - t0) / span, 0, 1) : 1;
+    const p0 = s0.pose,
+      p1 = s1.pose;
+    const dyaw = atan2(sin(p1.yaw - p0.yaw), cos(p1.yaw - p0.yaw));
+    return {
+      ...latest,
+      x: p0.x + (p1.x - p0.x) * u,
+      z: p0.z + (p1.z - p0.z) * u,
+      yaw: p0.yaw + dyaw * u,
+      jump: p0.jump + (p1.jump - p0.jump) * u,
+    };
+  }
   function poseActor(a, p, parent, time, dt, mine) {
     const root = a.root;
     const snap =
       root.parent !== parent || a.zone !== p.zone || hypot(root.position.x - p.x, root.position.z - p.z) > 6;
     if (root.parent !== parent) parent.add(root);
     a.zone = p.zone;
-    const mix = mine || snap ? 1 : 1 - Math.exp(-dt * 19);
+    const mix = mine || snap ? 1 : 1 - Math.exp(-dt * 35);
     const dx = (p.x - root.position.x) * mix,
       dz = (p.z - root.position.z) * mix;
     root.position.x += dx;
@@ -633,8 +702,18 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       a.gesture = p.gesture;
       a.pose(a.gesture);
     }
-    const step = hypot(dx, dz);
-    a.tick(time, !snap && step > 0.003 ? step : 0, a.jump);
+    let step = 0;
+    if (mine) {
+      const s = hypot(dx, dz);
+      step = s > 0.002 ? s : 0;
+    } else if (snap) {
+      a.speed = 0;
+    } else {
+      const rawSpeed = hypot(dx, dz) / dt;
+      a.speed = (a.speed || 0) + (rawSpeed - (a.speed || 0)) * (1 - Math.exp(-dt * 15));
+      if (a.speed > 0.2) step = a.speed * dt;
+    }
+    a.tick(time, step, a.jump);
     root.visible = true;
   }
   function render(camera, pos, room, yaw, pitch, jump, groundY, heading) {
@@ -646,21 +725,28 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       parent = room?.scene || scene;
     const facing = heading + PI;
     const p = {
-      x: pos.x,
-      z: pos.z,
-      yaw: atan2(sin(facing), cos(facing)),
-      jump,
+      x: round3(pos.x),
+      z: round3(pos.z),
+      yaw: round3(atan2(sin(facing), cos(facing))),
+      jump: round3(jump),
       gesture,
       zone,
       item: accessories[item],
     };
     self.pose = p;
-    if (now >= nextSend) {
+    const urgent =
+      !lastPose ||
+      lastPose.gesture !== p.gesture ||
+      lastPose.item !== p.item ||
+      lastPose.zone !== p.zone ||
+      (lastPose.jump > 0) !== (p.jump > 0);
+    if (urgent || now >= nextSend) {
       const value = JSON.stringify(p);
       if (value !== lastSent) {
         send({ type: 'move', ...p });
         lastSent = value;
-        nextSend = now + 62;
+        lastPose = p;
+        nextSend = now + 45;
       }
     }
     nearby(pos, room);
@@ -700,6 +786,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld();
+    visibleOthers = false;
     for (const a of actors.values()) {
       if (a === local) continue;
       a.tag.hidden = true;
@@ -708,7 +795,8 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
         a.root.visible = false;
         continue;
       }
-      poseActor(a, next, parent, now, dt, false);
+      visibleOthers = true;
+      poseActor(a, sampleRemote(a, dt), parent, now, dt, false);
       v.copy(a.root.position);
       v.y += next.gesture === 'sit' || next.gesture === 'study' ? 1.88 : 2.19;
       if (v.distanceTo(camera.position) > 43) continue;
@@ -733,6 +821,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
         send({ type: 'move', ...self.pose });
       }
     }
+    visibleOthers = false;
     for (const a of actors.values()) a.root.visible = false;
   }
   // Resume after focus changes or a dismissed map dialog.
@@ -758,6 +847,9 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     get active() {
       return online();
     },
+    get animating() {
+      return gesture !== 'stand' || visibleOthers;
+    },
     resume,
     locationLabel,
     go,
@@ -768,6 +860,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     resetView() {
       if (self) self.pose = null;
       lastSent = '';
+      lastPose = null;
       nextSend = 0;
     },
   };
