@@ -306,17 +306,27 @@ sockets.on('connection', (ws, req) => {
     ? req.headers['x-vercel-forwarded-for'] || req.socket.remoteAddress
     : req.socket.remoteAddress;
   ws.alive = true;
+  ws.missed = 0;
   ws.status = 'new';
   ws.lastChat = 0;
-  ws.budget = 90;
+  ws.budget = 150;
   ws.expires = Date.now() + 12 * 3600000;
   ws.deadline = setTimeout(() => reject(ws, 'Login timed out. Please sign in again.'), 120000);
-  ws.on('pong', () => (ws.alive = true));
+  ws.on('pong', () => {
+    ws.alive = true;
+    ws.missed = 0;
+  });
   ws.on('error', () => ws.terminate());
   ws.on('message', async (data, binary) => {
-    if (binary || --ws.budget < 0) return ws.terminate();
+    ws.alive = true;
+    ws.missed = 0;
+    if (binary || --ws.budget < 0) {
+      if (ws.budget < 0) console.warn('ws budget exceeded', ws.account);
+      return ws.terminate();
+    }
     try {
       const msg = JSON.parse(data.toString());
+      if (msg.type === 'ping') return send(ws, { type: 'pong' });
       if (ws.status === 'new' && ['login', 'request', 'resume'].includes(msg.type)) await login(ws, msg);
       else if (['verified', 'live'].includes(ws.status) && msg.type === 'admin') await admin(ws, msg);
       else if (ws.status === 'verified' && msg.type === 'join') await joinRoom(ws, msg);
@@ -326,17 +336,18 @@ sockets.on('connection', (ws, req) => {
       reject(ws, e instanceof Denied ? e.message : 'Unable to complete that request.');
     }
   });
-  ws.on('close', () => {
+  ws.on('close', (code, reason) => {
     clearTimeout(ws.deadline);
+    if (ws.account) console.log('ws close', ws.account, code, String(reason || ''));
     if (ws.person && room.delete(ws.person.id)) broadcast({ type: 'leave', id: ws.person.id });
   });
 });
 setInterval(() => {
-  for (const ws of sockets.clients) ws.budget = 90;
+  for (const ws of sockets.clients) ws.budget = 150;
 }, 1000).unref();
 setInterval(() => {
   for (const ws of sockets.clients) {
-    if (!ws.alive || Date.now() > ws.expires) {
+    if (Date.now() > ws.expires || (!ws.alive && ++ws.missed >= 3)) {
       ws.terminate();
       continue;
     }
@@ -344,15 +355,15 @@ setInterval(() => {
     ws.ping();
   }
   for (const [key, v] of attempts) if (Date.now() > v.until) attempts.delete(key);
-}, 20000).unref();
+}, 25000).unref();
 if (cloud)
   setInterval(async () => {
     if (!room.size) return;
     try {
       const current = await members.valid();
       for (const w of room.values()) if (!current(w.identity)) reject(w, 'Access revoked by the owner.');
-    } catch {
-      for (const w of room.values()) w.close(1011);
+    } catch (e) {
+      console.error('Member check failed', e?.message || e);
     }
   }, 20000).unref();
 export default server;

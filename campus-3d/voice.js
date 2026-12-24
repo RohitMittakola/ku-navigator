@@ -114,6 +114,13 @@ export function voice(send, report, paint) {
     paint();
   }
 
+  function resetPeers() {
+    blocked = false;
+    for (const id of [...peers.keys()]) close(id);
+    allowed.clear();
+    paint();
+  }
+
   function leave() {
     generation++;
     waiting = false;
@@ -124,7 +131,7 @@ export function voice(send, report, paint) {
       local = null;
       send({ type: 'voice', on: false });
     }
-    for (const id of peers.keys()) close(id);
+    for (const id of [...peers.keys()]) close(id);
     paint();
   }
 
@@ -314,6 +321,10 @@ export function voice(send, report, paint) {
   return {
     start,
     leave,
+    resetPeers,
+    reannounce() {
+      if (local) announce();
+    },
     receive,
     audio,
     membership,

@@ -63,7 +63,9 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     notice = setTimeout(() => (n.hidden = true), 3500);
   }
   function send(payload) {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
+    if (socket?.readyState !== WebSocket.OPEN) return;
+    if (payload.type === 'audio' && socket.bufferedAmount > 65536) return;
+    socket.send(JSON.stringify(payload));
   }
   const call = voice(send, say, voiceDisplay);
   function voiceDisplay() {
@@ -240,11 +242,15 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
   }
   let ticket = '',
     attempt = 0,
-    retry,
+    retry = 0,
+    keepalive = 0,
     lastID = '';
   const access = accounts(send, connect);
   function disconnect() {
     clearTimeout(retry);
+    retry = 0;
+    clearInterval(keepalive);
+    keepalive = 0;
     ticket = '';
     attempt = 0;
     access.reset();
@@ -348,12 +354,14 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
         if (previous) {
           self.pose = previous;
           lastSent = '';
+          lastPose = null;
           nextSend = 0;
+          if (call.joined) call.reannounce();
           if (inWalk()) {
             travel.draw();
             travel.kick();
           } else send({ type: 'move', ...previous });
-          say('Reconnected · Voice can be rejoined in Friends');
+          say(call.joined ? 'Reconnected · Voice rejoined' : 'Reconnected to campus');
           return;
         }
         const female = self.look === 'kurti';
@@ -422,6 +430,10 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     }
   }
   function connect(msg) {
+    clearTimeout(retry);
+    retry = 0;
+    clearInterval(keepalive);
+    keepalive = 0;
     error = '';
     $('#loginError').textContent = '';
     if (!['https:', 'http:'].includes(location.protocol) || !window.isSecureContext) {
@@ -435,7 +447,10 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     const ws = new WebSocket(url);
     socket = ws;
     ws.onopen = () => {
-      if (socket === ws) send(msg);
+      if (socket === ws) {
+        send(msg);
+        keepalive = setInterval(() => send({ type: 'ping' }), 20000);
+      }
       msg.password = '';
     };
     ws.onmessage = (e) => {
@@ -444,10 +459,15 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     ws.onclose = (e) => {
       if (socket !== ws) return;
       socket = null;
-      if (self && ticket && e.code !== 4001 && attempt < 5) {
-        call.leave();
+      clearInterval(keepalive);
+      keepalive = 0;
+      if (self && ticket && e.code !== 4001 && attempt < 12) {
+        call.resetPeers();
         say('Reconnecting to campus…');
-        retry = setTimeout(() => connect({ type: 'resume', ticket }), 500 * 2 ** attempt++);
+        retry = setTimeout(() => {
+          retry = 0;
+          connect({ type: 'resume', ticket });
+        }, Math.min(8000, 400 * 2 ** attempt++));
         return;
       }
       const logged = !!self,
@@ -460,6 +480,15 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       }
     };
   }
+  function wakeReconnect() {
+    if (self && ticket && !socket && retry && !document.hidden) {
+      clearTimeout(retry);
+      retry = 0;
+      connect({ type: 'resume', ticket });
+    }
+  }
+  window.addEventListener('online', wakeReconnect);
+  document.addEventListener('visibilitychange', wakeReconnect);
   profile.onsubmit = (e) => {
     e.preventDefault();
     $('#loginError').textContent = '';
