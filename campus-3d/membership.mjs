@@ -36,6 +36,9 @@ function expire(users) {
 const nameUsed = (users, name) =>
   name.toLowerCase() === 'rohit' ||
   Object.values(users).some((u) => u.state === 'approved' && u.name.toLowerCase() === name.toLowerCase());
+const openDemo = /^demo([1-9]\d{0,3})$/;
+const anyDemo = /^demo([1-9]\d{0,4})$/;
+
 export function membership({ dir, remote, owner }) {
   const path = 'members-v1.json';
   const file = pathJoin(dir, path);
@@ -99,7 +102,7 @@ export function membership({ dir, remote, owner }) {
       fail('Choose a new login ID with 3–32 lowercase letters or numbers.');
     if (!namePattern.test(name) || name.toLowerCase() === 'rohit')
       fail('Choose a campus name with 2–22 letters or numbers.');
-    const demo = /^demo([1-9]\d{0,4})$/.exec(id);
+    const demo = anyDemo.exec(id);
     if (!device) fail('Allow browser storage to request access.');
     if (
       typeof password !== 'string' ||
@@ -133,6 +136,24 @@ export function membership({ dir, remote, owner }) {
       password.length > 128
     )
       fail(error);
+    const demo = openDemo.exec(id);
+    if (demo) {
+      if (password !== 'password' + demo[1]) fail('Check your ID and password.');
+      const existing = (await read()).users[keyOf(id)];
+      if (existing?.state === 'approved' && !existing.device) return existing;
+      const keys = await credentials(password);
+      return update((users) => {
+        const current = users[keyOf(id)];
+        if (current?.state === 'approved') {
+          delete current.device;
+          return current;
+        }
+        const keepName = current?.name && !nameUsed(users, current.name) ? current.name : '';
+        const entry = { id, name: keepName, state: 'approved', ...keys };
+        users[keyOf(id)] = entry;
+        return entry;
+      });
+    }
     const user = getUser((await read()).users, id);
     const proof = (await derive(password, user?.salt || dummy)).toString('hex');
     if (!user || !matches(proof, user.hash) || (user.device && !matches(deviceOf(msg), user.device)))

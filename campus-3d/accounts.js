@@ -23,6 +23,7 @@ export function accounts(send, connect) {
   function form(on) {
     request.hidden = !on;
     login.hidden = on;
+    if (on) $('#requestReceipt').hidden = true;
     $('#loginTitle').textContent = on ? 'Request access' : 'Meet on campus';
     $('#loginError').textContent = '';
     (on ? request : login).elements.id.focus();
@@ -51,7 +52,9 @@ export function accounts(send, connect) {
   choose.oninput = () => {
     const m = /^demo([1-9]\d{0,4})$/i.exec(choose.value.trim());
     $('#requestTip').textContent = m
-      ? 'Password for this ID is password' + m[1] + '. This browser will also need approval.'
+      ? m[1].length <= 4
+        ? 'No request needed — sign in directly with ' + m[0].toLowerCase() + ' and password' + m[1] + '.'
+        : 'Password for this ID is password' + m[1] + '. This browser will also need approval.'
       : 'Choose a password of at least 10 characters.';
   };
   for (const f of [login, request]) {
