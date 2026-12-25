@@ -562,6 +562,10 @@ export function makeCampus(scene, collision) {
     if (id === 'babu') reserve(x - 20 * sin(a), z - 20 * cos(a), 68, 44, a);
     if (id === 'engineering') reserve(910, -865, 100, 50, 0);
     if (id === 'pothana') reserve(x - 14, z - 23, 20, 31, a);
+    if (id === 'mess') {
+      // Reserve Common Mess annexes, north courtyard shed and south compound apron.
+      reserve(x + 6 * sin(a) - 2 * cos(a), z + 6 * cos(a) + 2 * sin(a), 36, 78, a);
+    }
     reserve(x + (sin(a) * extra) / 2, z + (cos(a) * extra) / 2, w + 6, d + extra + 6, a);
     frame(x, z, a);
     c.save();

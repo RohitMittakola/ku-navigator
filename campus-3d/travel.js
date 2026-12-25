@@ -461,7 +461,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
             ambedkar: 17,
             phule: 12,
             canteen: 19,
-            mess: 17,
+            mess: 9.2,
             garden: 2,
             rocks: -2,
             stop: 11,
