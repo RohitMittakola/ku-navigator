@@ -794,8 +794,8 @@ const gps = makeGps(campus, {
 });
 const skyGeo = new T.SphereGeometry(1400, 40, 48);
 const colors = [];
-const haze = new T.Color('#e2eddc'),
-  skyBlue = new T.Color('#5298d3');
+const haze = new T.Color('#dce7dc'),
+  skyBlue = new T.Color('#478bc8');
 for (let i = 0; i < skyGeo.attributes.position.count; i++) {
   const y = skyGeo.attributes.position.getY(i) / 1400;
   colors.push(
@@ -810,7 +810,7 @@ const sky = new T.Mesh(
   skyGeo,
   new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }),
 );
-skyLight(sky.material, campus.grainMap);
+skyLight(sky.material, campus.noiseMap);
 sky.renderOrder = -1;
 scene.add(sky);
 resize();

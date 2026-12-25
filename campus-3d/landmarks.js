@@ -75,8 +75,8 @@ export function landmark(p, tools) {
     }
   }
   function garden(length) {
-    paving(0, front + length / 2, w + 3, length + 1, '#9fbd63');
-    paving(0, front + length / 2, 10, length, '#eed1ad');
+    paving(0, front + length / 2, w + 3, length + 1, '#628540');
+    paving(0, front + length / 2, 10, length, '#d9c5a6');
     for (const s of [-1, 1]) {
       for (let j = 0; j < length - 6; j += 8) palm(s * 8, front + 5 + j, 0.98);
       shrub(s * 5.5, front + length / 2 + 1, 1, length - 3);
@@ -90,7 +90,7 @@ export function landmark(p, tools) {
             0.18,
             0.2,
             0.2,
-            j % 4 ? '#f35e48' : '#ffdf72',
+            j % 4 ? '#cf4a38' : '#eab850',
           );
       }
       lamp(s * 6.6, front + length - 1.5);
@@ -138,9 +138,9 @@ export function landmark(p, tools) {
   if (id === 'gate2') return secondGate(tools);
   if (id === 'buddha') return buddha(tools);
   if (id === 'gate1') {
-    const stone = '#4a4c5b',
-      edge = '#75737e';
-    paving(0, 0, 15, 26, '#938f83');
+    const stone = '#41444e',
+      edge = '#686a74';
+    paving(0, 0, 15, 26, '#8e8a7f');
     for (const s of [-1, 1]) {
       for (const x of [s * 6.1, s * 8.55]) {
         box(x, 5.3, 0, 1.9, 10.6, 2.3, stone);
@@ -148,10 +148,15 @@ export function landmark(p, tools) {
         for (let j = 0; j < 5; j++) box(x, 10.5 + j * 0.43, 0, 2.7 - j * 0.28, 0.35, 2.85 - j * 0.28, stone);
       }
       for (let j = 0; j < 4; j++) box(s * (10 + j * 0.6), 9 + j * 0.48, 0, 1.3, 0.53, 1.5, stone);
-      put('crown', s * 12, 11, 0, 1.55, 1.8, 1.5, edge);
+      // Carved stone peacocks crowning both outer wings of the Kakatiya torana.
+      put('smooth', s * 11.7, 10.65, 0, 1.15, 0.78, 0.72, edge, 0, -s * 0.2);
+      put('smooth', s * 11.2, 11.45, 0, 0.38, 0.92, 0.42, edge, 0, s * 0.22);
+      put('smooth', s * 11.0, 11.95, 0, 0.42, 0.38, 0.38, edge);
+      put('cone', s * 10.72, 11.88, 0, 0.2, 0.34, 0.18, stone, 0, s * 1.4);
+      put('smooth', s * 12.45, 11.2, 0, 0.55, 1.35, 0.85, stone, 0, -s * 0.45);
       box(s * 16, 1.1, 0, 13, 2.2, 0.8, edge);
-      for (let j = 0; j < 14; j++) box(s * (10 + j * 0.94), 3, 0, 0.13, 2.2, 0.13, stone);
-      box(s * 16, 4, 0, 13, 0.14, 0.19, stone);
+      for (let j = 0; j < 14; j++) box(s * (10 + j * 0.94), 3, 0, 0.13, 2.2, 0.13, '#d7d5cc');
+      box(s * 16, 4, 0, 13, 0.14, 0.19, '#d7d5cc');
       palm(s * 12, -4);
     }
     for (let j = 0; j < 4; j++)
@@ -161,8 +166,9 @@ export function landmark(p, tools) {
       cyl(i, 11.34, 0, 0.54, 1.35, 0.52, stone);
     }
     box(0, 12, 0, 11, 0.47, 1.1, stone);
-    sign('KAKATIYA UNIVERSITY', 5.8, 1.35, 11.5, 1.7, '#234885', '#ffffff', 13);
-    for (const x of [9, 17]) box(x, 2.68, 1, 0.26, 5.35, 0.25, stone);
+    sign('KAKATIYA UNIVERSITY', 5.85, 1.38, 9.4, 1.45, '#1f447e', '#ffffff', 14.8);
+    sign('WARANGAL - 506 009', 4.86, 1.38, 9.4, 0.66, '#1f447e', '#f5e8c2', 14.8);
+    for (const x of [10.6, 19.0]) box(x, 2.68, 1.15, 0.24, 5.35, 0.24, stone);
     return;
   }
   if (!['rocks', 'mast', 'statue', 'garden', 'phule', 'newgirls'].includes(id))
@@ -226,12 +232,13 @@ export function landmark(p, tools) {
     sign('A U D I T O R I U M', 12.29, front + 5.77, 13.55, 1.59, blue);
     sign('KAKATIYA UNIVERSITY', 11.22, front + 5.78, 10, 0.78, blue);
 
-    paving(0, front + 8, w + 2, 6, '#e1ca9f');
-    for (let i = 0; i < 5; i++) box(0, 0.055, front + 6.85 + i * 0.9, w, 0.08, 0.08, '#b89a79');
-    paving(0, front + 24, w + 6, 26, '#94b358');
+    paving(0, front + 8, w + 2, 6, '#d9c39c');
+    for (let i = 0; i < 5; i++) box(0, 0.055, front + 6.85 + i * 0.9, w, 0.08, 0.08, '#b29677');
+    paving(0, front + 24, w + 6, 26, '#5a8239');
     for (const s of [-1, 1]) {
       shrub(s * 15, front + 2, 11, 1.2);
-      for (let j = 0; j < 4; j++) lamp(s * 21, front + 6 + j * 8);
+      box(s * 17, 0.14, front + 37, 22, 0.28, 0.45, '#b6ac99');
+      for (let j = 0; j < 4; j++) lamp(s * 27.5, front + 6 + j * 9);
     }
     return;
   }

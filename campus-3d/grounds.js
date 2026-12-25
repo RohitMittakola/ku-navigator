@@ -113,7 +113,7 @@ export function highMast({ box, cyl, put, disc }) {
 }
 export function adminLawn(t) {
   const { box, palm, put, c, rand } = t;
-  c.fillStyle = '#82a554';
+  c.fillStyle = '#5e833d';
   c.beginPath();
   c.moveTo(-26, 43);
   c.quadraticCurveTo(0, -1, 26, 43);
@@ -129,21 +129,21 @@ export function adminLawn(t) {
     for (let i = 0; i < 24; i++) {
       const x = s * (0.5 + i),
         z = 43;
-      box(x, 0.31, z, 1, 0.62, 0.33, i % 2 ? '#f8f5df' : '#343337');
+      box(x, 0.31, z, 1, 0.62, 0.33, i % 2 ? '#f4f0dc' : '#2d2d30');
       for (let m = 0; m < 4; m++) box(x + m * 0.25 * s, 0.96, z, 0.038, 0.87, 0.04, stone);
       box(x, 1.28, z, 1, 0.06, 0.06, stone);
-      if (i % 4 === 0) box(x, 0.96, z, 0.31, 1.57, 0.37, '#efdfba');
-      if (i % 3 === 1) put('crown', x, 0.65, z - 1.47, 2.3, 1.48, 1.9, '#4e7c39');
+      if (i % 4 === 0) box(x, 0.96, z, 0.31, 1.57, 0.37, '#e8dac0');
+      if (i % 3 === 1) put('crown', x, 0.65, z - 1.47, 2.3, 1.48, 1.9, '#446f32');
     }
     for (let i = 0; i < 17; i++) {
       const z = 20 + i * 1.32,
         x = s * (4 + Math.sqrt(i) * 3 + i * 0.49);
-      box(x, 0.21, z, 1.82, 0.43, 0.28, i % 2 ? '#31302d' : '#fffaeb', -s * 0.8);
+      box(x, 0.21, z, 1.82, 0.43, 0.28, i % 2 ? '#2e2d2a' : '#f7f1df', -s * 0.8);
       for (let j = 0; j < 6; j++) {
         const X = x - s * (0.54 + rand()),
           Y = 0.21 + rand() * 0.28,
           Z = z + rand();
-        put('leaves', X, Y, Z, 1.38, 1.15, 1, j % 2 ? '#913345' : '#5a8233', j, 0, -0.28);
+        put('leaves', X, Y, Z, 1.38, 1.15, 1, j % 2 ? '#7d2838' : '#4e752c', j, 0, -0.28);
         for (let n = 0; n < 3; n++)
           put(
             'smooth',
@@ -248,7 +248,9 @@ function peacock(t, x, y, z, a, k, fan) {
 }
 export function outcrop(t) {
   const { put, disc, rand, block } = t;
-  disc(0, 0, 26, 29, '#987a5a');
+  disc(0, 0, 29, 32, '#8b735544');
+  disc(0, 0, 25, 28, '#93795b88');
+  disc(0, 0, 20, 22, '#997f60cc');
   for (let i = 0; i < 54; i++) {
     const a = i * 2.4,
       r = 5 + rand() * 18,
@@ -265,7 +267,7 @@ export function outcrop(t) {
       w,
       h,
       w * 0.78,
-      ['#927967', '#ac9480', '#877261', '#b29c86'][i % 4],
+      ['#7e7166', '#948678', '#6f645b', '#9c8c7c'][i % 4],
       a,
       rand() * 0.53,
       rand() * 0.25,
@@ -280,18 +282,18 @@ export function outcrop(t) {
       z = r * sin(a);
     if (z > 4 && Math.abs(x) < 8) continue;
     const w = 1 + rand() * 2.7;
-    put('rock', x, 0.11, z, w, 0.45 + rand(), w * 0.76, i % 2 ? '#99765a' : '#ab957b', a);
-    put('leaves', x - 0.5, 0.68, z - 0.26, w * 1.24, 1.79, 0.9, i % 3 ? '#647d38' : '#8e983b', a, 0, -0.3);
+    put('rock', x, 0.11, z, w, 0.45 + rand(), w * 0.76, i % 2 ? '#847261' : '#968574', a);
+    put('leaves', x - 0.5, 0.42, z - 0.26, w * 1.15, 1.35, 0.9, i % 3 ? '#556f32' : '#738238', a, 0, -0.58);
     for (let j = 0; j < 6; j++) {
       put(
         'tree',
         x + sin(j) * 0.94,
-        0.32,
+        0.24,
         z + cos(j) * 0.94,
         0.15,
-        rand() + 0.26,
+        rand() * 0.7 + 0.2,
         0.2,
-        '#c4a454',
+        '#9f8d4a',
         a + j,
         0.22,
       );
@@ -302,16 +304,16 @@ export function outcrop(t) {
     [4.4, 4.6, 8, 8],
     [0.3, 3, 12, 6],
   ]) {
-    put('rock', x, 0, z, k, y * 1.86, k * 0.86, '#96816e');
-    put('rock', x, y - 0.75, z, k * 0.91, 1.72, k * 0.91, '#b29981');
+    put('rock', x, 0, z, k, y * 1.86, k * 0.86, '#7e6e5f');
+    put('rock', x, y - 0.75, z, k * 0.91, 1.72, k * 0.91, '#988675');
     block(x, z, k * 0.85, k * 0.82, 0);
   }
   for (let j = 0; j < 32; j++) {
     const side = j % 2 ? 1 : -1,
       x = side * (4 + Math.abs(8 * sin(j * 1.32))),
       z = 14 + 5 * cos(j * 2.1);
-    put('leaves', x, 0.6, z, 2.4, 1.65, 0.6, j % 3 ? '#788439' : '#a59643', j, 0, 0.36);
-    put('rock', x, 0.17, z - 1.6, 1.8, 0.84, 1.51, '#928373', j);
+    put('leaves', x, 0.36, z, 2.1, 1.25, 0.6, j % 3 ? '#5d7334' : '#7b8038', j, 0, -0.55);
+    put('rock', x, 0.14, z - 1.6, 1.8, 0.78, 1.51, '#7e7366', j);
   }
   peacock(t, -3.62, 6.01, 8.75, -0.12, 1.25, true);
   peacock(t, 4.61, 4.64, 9.5, -1.18, 1.26, false);

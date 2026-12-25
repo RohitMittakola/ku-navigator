@@ -152,6 +152,9 @@ export function college(p, t) {
     box(0, H + 0.55, F + 0.48, 13.44, 1.8, 0.32, ivory);
     for (const x of [-8, 8]) cyl(x, H + 1.28, F + 0.47, 0.73, 0.17, 0.73, cream, 0, 0, PI / 2);
     for (const x of [-1.65, 1.65]) cyl(x, 2.52, F + 5.9, 0.48, 5.04, 0.48, ivory);
+    box(0, 2.1, F - 1.2, 5.5, 4.2, 0.35, '#24303b');
+    box(0, 1.55, F - 0.98, 2.9, 3.1, 0.16, '#5a3a2a');
+    for (const s of [-1, 1]) box(s * 1.45, 2.1, F - 0.96, 0.16, 4.2, 0.22, ivory);
     sign('KU COLLEGE OF ENGINEERING & TECHNOLOGY', 6.13, F + 6.45, 10.77, 1.08, '#25564e');
     sign('KAKATIYA UNIVERSITY', 5.33, F + 6.45, 10.77, 0.55, '#25564e');
     for (const x of [-19, 18]) t.tree(x, F + 13);

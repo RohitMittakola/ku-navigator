@@ -85,7 +85,7 @@ export function canal(t) {
   }
 }
 
-export function landscape(t, boundary, canalPath, nearRoad, clear, grain, collision, addObject) {
+export function landscape(t, boundary, canalPath, nearRoad, clear, grain, collision, addObject, noiseTex = grain) {
   const { box, c, put, rand } = t;
   const bridge = (x, z) =>
     Math.abs((x - 815) * 0.602 + (z + 691) * 0.798) < 6.4 && hypot(x - 815, z + 691) < 33;
@@ -140,28 +140,43 @@ export function landscape(t, boundary, canalPath, nearRoad, clear, grain, collis
   geo.setIndex(indices);
   geo.computeVertexNormals();
   const water = new T.MeshStandardMaterial({
-    color: '#1f5e60',
-    map: grain,
+    color: '#144a50',
+    map: noiseTex,
     side: T.DoubleSide,
-    roughness: 0.13,
-    metalness: 0.18,
+    roughness: 0.12,
+    metalness: 0.22,
   });
   water.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = simUniforms.uTime;
     shader.fragmentShader =
       'uniform float uTime;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-      float r1=texture2D(map,vMapUv*vec2(.045,.28)+vec2(uTime*.012,-uTime*.028)).r;
-      float r2=texture2D(map,vMapUv*vec2(.11,.19)+vec2(-uTime*.009,uTime*.021)).r;
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
+      vec2 wUv1=vMapUv*vec2(.09,.36)+vec2(uTime*.012,-uTime*.026);
+      vec2 wUv2=vMapUv*vec2(.16,.24)+vec2(-uTime*.009,uTime*.018);
+      float r1=texture2D(map,wUv1).g;
+      float r2=texture2D(map,wUv2).r;
       float ripple=(r1+r2)*.5;
-      float edge=smoothstep(.96,1.39,abs(vMapUv.x));
-      float glint=pow(max(0.,1.-abs(dot(normalize(vNormal),normalize(vViewPosition)))),3.);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.64,.72),glint*.88);
-      diffuseColor.rgb*=.8+.4*ripple-.36*edge;
+      float edge=smoothstep(.95,1.39,abs(vMapUv.x));
+      float glint=pow(max(0.,1.-abs(dot(normalize(vNormal),normalize(vViewPosition)))),3.2);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.44,.54),glint*.52);
+      diffuseColor.rgb*=.80+.36*ripple-.42*edge;
     `,
-      );
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+      #include <normal_fragment_maps>
+      vec2 wN1=vMapUv*vec2(.12,.45)+vec2(uTime*.012,-uTime*.026);
+      vec2 wN2=vMapUv*vec2(.2,.32)+vec2(-uTime*.009,uTime*.018);
+      float h0=texture2D(map,wN1).g+texture2D(map,wN2).r;
+      float hx=texture2D(map,wN1+vec2(.015,0.)).g+texture2D(map,wN2+vec2(.015,0.)).r;
+      float hz=texture2D(map,wN1+vec2(0.,.015)).g+texture2D(map,wN2+vec2(0.,.015)).r;
+      normal=normalize(normal+mat3(viewMatrix)*vec3(h0-hx,0.,h0-hz)*.85);
+    `,
+        );
   };
   const river = new T.Mesh(geo, water);
   river.receiveShadow = true;
@@ -223,23 +238,35 @@ export function landscape(t, boundary, canalPath, nearRoad, clear, grain, collis
   // each road and building, then sample the same triangles for eye height.
   const heights = [];
   const granite = new T.MeshStandardMaterial({
-    map: grain,
+    map: noiseTex,
     vertexColors: true,
-    roughness: 0.92,
+    roughness: 0.93,
     metalness: 0.02,
   });
   granite.onBeforeCompile = (shader) => {
-    shader.uniforms.rockMap = { value: grain };
+    shader.uniforms.rockMap = { value: noiseTex };
     shader.fragmentShader =
       'uniform sampler2D rockMap;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-      float grain=texture2D(rockMap,vMapUv*32.).r;
-      float scrub=texture2D(rockMap,vMapUv*1.37).r;
-      diffuseColor.rgb*=.55+.45*scrub+.43*grain;
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
+      vec3 g=texture2D(rockMap,vMapUv*24.).rgb;
+      float scrub=texture2D(rockMap,vMapUv*2.1).r;
+      diffuseColor.rgb*=.64+.44*scrub+.24*(g.b-.5);
     `,
-      );
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+      #include <normal_fragment_maps>
+      vec2 rU=vMapUv*28.;
+      float s0=texture2D(rockMap,rU).r;
+      float sx=texture2D(rockMap,rU+vec2(.02,0.)).r;
+      float sy=texture2D(rockMap,rU+vec2(0.,.02)).r;
+      normal=normalize(normal+mat3(viewMatrix)*vec3(s0-sx,0.,s0-sy)*.65);
+    `,
+        );
   };
 
   for (const [cx, cz, rx, rz, peak] of [

@@ -1,9 +1,25 @@
 import { engineeringRoads, waterway, landscape } from './landscape.js';
-import { asphalt, canopy, finish, glazing } from './surfaces.js';
+import { asphalt, canopy, finish, glazing, makeNoise } from './surfaces.js';
 import * as T from 'three';
 import { places } from './places.js';
 import plan from './plan.json';
 import { landmark } from './landmarks.js';
+
+function makeRockGeo() {
+  const base = new T.DodecahedronGeometry(0.5, 1);
+  const pos = base.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i);
+    const h = Math.sin(x * 14.3 + y * 23.7 + z * 19.1) * 0.5 + Math.cos(x * 9.1 - y * 17.5 + z * 27.3) * 0.5;
+    const s = 1 + h * 0.14;
+    pos.setXYZ(i, x * s, y * (0.94 + h * 0.1), z * s);
+  }
+  const faceted = base.toNonIndexed();
+  faceted.computeVertexNormals();
+  return faceted;
+}
 
 const pi = Math.PI,
   sin = Math.sin,
@@ -31,7 +47,7 @@ export function makeCampus(scene, collision) {
   const shapes = {
     leaves: new T.PlaneGeometry(),
     smooth: new T.SphereGeometry(0.5, 16, 12),
-    rock: new T.DodecahedronGeometry(0.5, 1),
+    rock: makeRockGeo(),
     arch: new T.ExtrudeGeometry(archProfile, { depth: 1, bevelEnabled: false }),
     box: new T.BoxGeometry(),
     round: new T.CylinderGeometry(0.5, 0.5, 1, 12),
@@ -48,6 +64,8 @@ export function makeCampus(scene, collision) {
     '#35465a',
     '#4878ac',
   ]);
+  const bronzeColors = new Set(['#f4bd42', '#ae6b21', '#ffde73']);
+  shapes.bronze = shapes.smooth;
   shapes.glass = shapes.step = shapes.box;
   shapes.stage = new T.CylinderGeometry(0.5, 0.5, 1, 40, 1, false, -pi / 2, pi);
   shapes.glow = shapes.box;
@@ -74,6 +92,7 @@ export function makeCampus(scene, collision) {
     if (y - h / 2 < 1.75 && y + h / 2 > 0.83 && (shape === 'box' || shape === 'round'))
       collision.box(X, Z, w, d, yaw + angle);
     if (shape === 'box' && glazingColors.has(color)) shape = 'glass';
+    else if (shape === 'smooth' && bronzeColors.has(color)) shape = 'bronze';
     const group = owner?.id === 'library' && z > owner.d / 2 + 14 ? null : owner;
     const key = (group?.id || '') + ':' + shape + ':' + Math.floor(X / 250) + ':' + Math.floor(Z / 250);
     if (!batches.has(key)) batches.set(key, { shape, owner: group, ms: [], colors: [] });
@@ -99,7 +118,18 @@ export function makeCampus(scene, collision) {
     const map = new T.CanvasTexture(canvas);
     map.colorSpace = T.SRGBColorSpace;
     map.anisotropy = 4;
-    const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }));
+    const m = new T.Mesh(
+      new T.PlaneGeometry(w, h),
+      new T.MeshStandardMaterial({
+        map,
+        roughness: 0.54,
+        metalness: 0.04,
+        polygonOffset: true,
+        polygonOffsetFactor: -0.5,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    m.receiveShadow = true;
     m.position.set(ox + x * cos(yaw) + z * sin(yaw), y, oz + z * cos(yaw) - x * sin(yaw));
     m.rotation.y = yaw + angle;
     addObject(m, owner);
@@ -390,15 +420,15 @@ export function makeCampus(scene, collision) {
     cyl(x, h * 0.31, z, 0.5 * s, h * 0.62, 0.5 * s, '#77523a');
     const colors = floral
       ? choose([
-          ['#c25438', '#e66b3e', '#f78a49'],
-          ['#c97499', '#dc8ea5', '#eda6bc'],
+          ['#b84228', '#d65630', '#e87240'],
+          ['#b8687e', '#cc7c90', '#dc96a8'],
         ])
       : choose([
-          ['#39705a', '#41804e', '#68a353'],
-          ['#4f8541', '#76a345', '#97b852'],
-          ['#567837', '#749140', '#90ae4b'],
-          ['#376749', '#518454', '#669451'],
-          ['#618c42', '#8aa944', '#abbe51'],
+          ['#32614b', '#3b7346', '#5a9148'],
+          ['#467839', '#67943d', '#86a949'],
+          ['#4d6d31', '#688439', '#819d44'],
+          ['#315b40', '#48764a', '#5d874a'],
+          ['#547b3a', '#77983f', '#95ad49'],
         ]);
     const turn = rand() * 6;
     if (h > 7.25) {
@@ -429,15 +459,15 @@ export function makeCampus(scene, collision) {
   }
   function palm(x, z, s = 1) {
     const h = s * (7.5 + rand() * 2.4);
-    cyl(x, h / 2, z, 0.37 * s, h, 0.37 * s, '#8b7050');
-    for (let i = 0; i < 24; i++) cyl(x, (h * (i + 0.5)) / 24, z, 0.405 * s, 0.048, 0.405 * s, '#66503d');
-    put('smooth', x, h, z, 0.95 * s, 1.36 * s, 0.95 * s, '#766238');
+    cyl(x, h / 2, z, 0.37 * s, h, 0.37 * s, '#8d8374');
+    for (let i = 0; i < 24; i++) cyl(x, (h * (i + 0.5)) / 24, z, 0.402 * s, 0.044, 0.402 * s, '#756c5e');
+    put('smooth', x, h, z, 0.95 * s, 1.36 * s, 0.95 * s, '#6d6245');
     for (let i = 0; i < 15; i++) {
       const a = i * 2.4,
         reach = s * (3.3 + rand() * 0.8),
         rise = (i % 3) * 0.52 + 0.84;
       const point = (u) => h + s * (rise * 1.9 * u - 3.07 * u * u);
-      const color = ['#426125', '#648736', '#83a33d'][i % 3];
+      const color = ['#375722', '#4d732c', '#638934'][i % 3];
       for (let j = 0; j < 6; j++) {
         const u = (j + 0.5) / 6,
           dy = point((j + 1) / 6) - point(j / 6),
@@ -446,7 +476,7 @@ export function makeCampus(scene, collision) {
           Z = z + cos(a) * reach * u;
         const tilt = -Math.atan2(dy, reach / 6),
           width = 0.97 * s * Math.sin(u * 2.98);
-        box(X, point(u), Z, 0.087 * s, 0.065 * s, len * 1.14, '#878043', a, 0, tilt);
+        box(X, point(u), Z, 0.087 * s, 0.065 * s, len * 1.14, '#76723e', a, 0, tilt);
         for (const dir of [-1, 1]) {
           put(
             'tree',
@@ -639,6 +669,8 @@ export function makeCampus(scene, collision) {
     }
   }
   owner = null;
+  let nSeed = 918273;
+  const noiseMap = makeNoise(() => (nSeed = (Math.imul(1664525, nSeed) + 1013904223) >>> 0) / 4294967296);
   const grain = document.createElement('canvas');
   grain.width = grain.height = 256;
   const grainMap = new T.CanvasTexture(grain);
@@ -653,6 +685,7 @@ export function makeCampus(scene, collision) {
     grainMap,
     collision,
     addObject,
+    noiseMap,
   );
   // Street planting, vehicles and light poles follow mapped road tangents.
   for (const { p, w } of roads)
@@ -677,6 +710,8 @@ export function makeCampus(scene, collision) {
           w > 4 &&
           Math.hypot(poleX - 815, poleZ + 691) > 42 &&
           Math.hypot(poleX - 114, poleZ + 547) > 7 &&
+          Math.hypot(poleX - 469, poleZ - 479) > 28 &&
+          Math.hypot(poleX + 738, poleZ + 44) > 28 &&
           Math.hypot(X + 300, Z + 333) > 40 &&
           l % 40 < 16 &&
           !lanes.some((test) => test(poleX, poleZ, 0.55))
@@ -741,25 +776,61 @@ export function makeCampus(scene, collision) {
   const tex = new T.CanvasTexture(ground);
   tex.colorSpace = T.SRGBColorSpace;
   tex.anisotropy = 8;
-  // Preserve fine pavement and gravel detail when viewed at eye level.
+  // Preserve crisp turf, soil and gravel micro-detail right down at 1.67 m eye height.
   const groundMaterial = new T.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0.0 });
 
   groundMaterial.onBeforeCompile = (shader) => {
-    shader.uniforms.fineGrain = { value: grainMap };
-    shader.fragmentShader =
-      'uniform sampler2D fineGrain;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        '#include <map_fragment>\n diffuseColor.rgb *= 0.55 + 0.47 * texture2D(fineGrain, vMapUv*680.0).r + .35 * texture2D(fineGrain,vMapUv*18.).r + .1 * texture2D(fineGrain,vMapUv*147.).r;',
+    shader.uniforms.fineGrain = { value: noiseMap };
+    shader.vertexShader =
+      'varying vec3 vGroundPos;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        'vGroundPos = (modelMatrix * vec4(transformed, 1.)).xyz;\n#include <project_vertex>',
       );
+    shader.fragmentShader =
+      'uniform sampler2D fineGrain; varying vec3 vGroundPos;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
+     #include <map_fragment>
+     vec3 broad=texture2D(fineGrain, vGroundPos.xz * 0.018).rgb;
+     vec3 clump=texture2D(fineGrain, vGroundPos.xz * 0.14).rgb;
+     vec3 speck=texture2D(fineGrain, vGroundPos.xz * 1.35).rgb;
+     float isTurf=clamp((diffuseColor.g - diffuseColor.r) * 7.5, 0.0, 1.0);
+     float micro=mix(0.84 + 0.30 * speck.b, 0.80 + 0.36 * clump.r, 0.5);
+     diffuseColor.rgb *= (0.90 + 0.20 * broad.r) * micro;
+     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 1.03, 0.88), isTurf * (clump.r - 0.35) * 0.45);
+    `,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `
+     #include <roughnessmap_fragment>
+     float gSpec=texture2D(fineGrain, vGroundPos.xz * 0.22).r;
+     roughnessFactor=clamp(roughnessFactor - 0.08 + 0.12 * gSpec, 0.82, 0.99);
+    `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+     #include <normal_fragment_maps>
+     vec2 gU=vGroundPos.xz * 0.65;
+     float g0=texture2D(fineGrain, gU).b;
+     float gx=texture2D(fineGrain, gU + vec2(0.02, 0.0)).b;
+     float gz=texture2D(fineGrain, gU + vec2(0.0, 0.02)).b;
+     normal=normalize(normal + mat3(viewMatrix) * vec3(g0 - gx, 0.0, g0 - gz) * 0.38);
+    `,
+        );
   };
-  const glass = glazing(grainMap),
+  const glass = glazing(noiseMap),
     foliage = canopy(rand),
-    rockMat = new T.MeshStandardMaterial({ roughness: 0.93, metalness: 0.02 }),
-    smoothMat = new T.MeshStandardMaterial({ roughness: 0.4, metalness: 0.08 });
-  finish(material, grainMap);
-  finish(rockMat, grainMap, true);
-  asphalt(scene, roads, grainMap, box);
+    rockMat = new T.MeshStandardMaterial({ roughness: 0.94, metalness: 0.02, flatShading: true }),
+    smoothMat = new T.MeshStandardMaterial({ roughness: 0.45, metalness: 0.06 }),
+    bronzeMat = new T.MeshStandardMaterial({ roughness: 0.27, metalness: 0.86 });
+  finish(material, noiseMap);
+  finish(rockMat, noiseMap, true);
+  asphalt(scene, roads, noiseMap, box);
   const land = new T.Mesh(new T.PlaneGeometry(span, span), groundMaterial);
   land.rotation.x = -pi / 2;
   land.position.z = -160;
@@ -776,7 +847,7 @@ export function makeCampus(scene, collision) {
   for (const { shape, owner, ms, colors } of batches.values()) {
     const mesh = new T.InstancedMesh(
       shapes[shape],
-      { glass, glow, leaves: foliage, rock: rockMat, smooth: smoothMat }[shape] ?? material,
+      { glass, glow, leaves: foliage, rock: rockMat, smooth: smoothMat, bronze: bronzeMat }[shape] ?? material,
       ms.length / 16,
     );
     for (let i = 0; i < mesh.count; i++) {
@@ -790,6 +861,7 @@ export function makeCampus(scene, collision) {
     ground,
     terrain,
     grainMap,
+    noiseMap,
     span,
     outlines,
     roads,
