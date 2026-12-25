@@ -20,7 +20,7 @@ export function makeCollision() {
         grid.get(id).push(test);
       }
   }
-  function box(x, z, w, d, yaw) {
+  function box(x, z, w, d, yaw, minY = -Infinity, maxY = Infinity) {
     const C = cos(yaw),
       S = sin(yaw),
       u = w / 2 + 0.36,
@@ -30,7 +30,11 @@ export function makeCollision() {
       z,
       Math.abs(u * C) + Math.abs(v * S),
       Math.abs(v * C) + Math.abs(u * S),
-      (X, Z) => Math.abs((X - x) * C - (Z - z) * S) < u && Math.abs((X - x) * S + (Z - z) * C) < v,
+      (X, Z, Y = 0) =>
+        Y >= minY &&
+        Y <= maxY &&
+        Math.abs((X - x) * C - (Z - z) * S) < u &&
+        Math.abs((X - x) * S + (Z - z) * C) < v,
     );
   }
   function polygon(poly) {
@@ -53,23 +57,23 @@ export function makeCollision() {
       box((a + c) / 2, (b + d) / 2, hypot(c - a, d - b), 0.1, Math.atan2(b - d, c - a));
     });
   }
-  function clear(x, z) {
+  function clear(x, z, y = 0) {
     return (
       Math.abs(x - 40) <= 1020 &&
       z >= -1130 &&
       z <= 575 &&
-      !grid.get(key(cell(x), cell(z)))?.some((test) => test(x, z))
+      !grid.get(key(cell(x), cell(z)))?.some((test) => test(x, z, y))
     );
   }
-  function landing(x, z) {
+  function landing(x, z, y = 0) {
     x = clamp(x, -980, 1060);
     z = clamp(z, -1130, 575);
-    if (clear(x, z)) return [x, z];
+    if (clear(x, z, y)) return [x, z];
     for (let r = 1; r < 120; r++)
       for (let a = 0; a < 2 * PI; a += 1 / r) {
         const u = x + r * sin(a),
           v = z + r * cos(a);
-        if (clear(u, v)) return [u, v];
+        if (clear(u, v, y)) return [u, v];
       }
     return [-145, -325];
   }
@@ -89,11 +93,12 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   let shared,
     room = null,
     outside = null,
+    floorY = 0,
     jump = 0,
     velocity = 0,
     lastDraw = 0;
   const obstacles = () => room?.collision || collision;
-  const height = (x, z) => (room ? 0 : floorHeight(x, z, campus.terrain));
+  const height = (x, z, y = floorY) => (room ? room.height?.(x, z, y) ?? 0 : floorHeight(x, z, campus.terrain));
   function jumpNow() {
     if (mode !== 'walk' || jump > 0 || velocity || !shared?.active || document.querySelector('dialog[open]'))
       return;
@@ -106,17 +111,20 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     if (!room) return;
     pos.copy(outside);
     room = null;
+    floorY = floorHeight(pos.x, pos.z, campus.terrain);
     document.body.classList.remove('indoors');
     $('#leaveRoom').hidden = true;
     if (!shared.active) $('#moves').hidden = true;
   }
-  function enterRoom(next, at, heading = 0) {
+  function enterRoom(next, at, heading = 0, spawnY = 0) {
     stop();
     pointTo(null);
     if (!room) outside = pos.clone();
     room = next;
-    const [x, z] = room.collision.landing(...at);
-    pos.set(x, eye, z);
+    floorY = next.height?.(at[0], at[1], spawnY) ?? 0;
+    const [x, z] = room.collision.landing(...at, floorY);
+    floorY = next.height?.(x, z, floorY) ?? 0;
+    pos.set(x, eye + floorY, z);
     yaw = heading;
     bodyHeading = heading;
     pitch = 0;
@@ -383,7 +391,8 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   }
   function draw() {
     if (!mode) return;
-    const groundY = height(pos.x, pos.z);
+    const groundY = height(pos.x, pos.z, floorY);
+    floorY = groundY;
     pos.y = mode === 'walk' ? eye + groundY : Math.max(eye + groundY, pos.y);
     camera.position.copy(pos);
     const azimuth = yaw + glance,
@@ -526,7 +535,8 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     } else pitch = 0;
     if (!flying) {
       const [x, z] = collision.landing(pos.x, pos.z);
-      pos.set(x, eye, z);
+      floorY = floorHeight(x, z, campus.terrain);
+      pos.set(x, eye + floorY, z);
     }
     if (place || from) {
       startPlace = place;
@@ -615,15 +625,29 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       pos.z = clamp(pos.z + dz, -1130, 575);
       pos.y = clamp(pos.y + lift * step, eye, 580);
     } else {
-      // Subdivide long frames and slide along walls rather than tunnelling through.
+      // Subdivide long frames, keep floor transitions smooth along steps, and slide along walls.
       const n = Math.ceil(hypot(dx, dz) / 0.18);
       for (let i = 0; i < n; i++) {
-        if (goal.visible && !obstacles().clear(pos.x + dx / n, pos.z + dz / n)) {
+        const curY = height(pos.x, pos.z, floorY);
+        const nx = height(pos.x + dx / n, pos.z, curY);
+        if (
+          goal.visible &&
+          (Math.abs(height(pos.x + dx / n, pos.z + dz / n, curY) - curY) > 0.45 ||
+            !obstacles().clear(pos.x + dx / n, pos.z + dz / n, curY))
+        ) {
           cancelGoal('Path blocked · Choose a spot to the side');
           break;
         }
-        if (obstacles().clear(pos.x + dx / n, pos.z)) pos.x += dx / n;
-        if (obstacles().clear(pos.x, pos.z + dz / n)) pos.z += dz / n;
+        if (Math.abs(nx - curY) <= 0.45 && obstacles().clear(pos.x + dx / n, pos.z, nx)) {
+          pos.x += dx / n;
+          floorY = nx;
+        }
+        const midY = height(pos.x, pos.z, floorY);
+        const nz = height(pos.x, pos.z + dz / n, midY);
+        if (Math.abs(nz - midY) <= 0.45 && obstacles().clear(pos.x, pos.z + dz / n, nz)) {
+          pos.z += dz / n;
+          floorY = nz;
+        }
       }
     }
     draw();

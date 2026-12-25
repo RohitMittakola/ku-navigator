@@ -180,7 +180,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       const meet = document.createElement('button');
       meet.textContent = 'Meet';
       meet.disabled = !p;
-      meet.onclick = () => meetFriend(person.pose);
+      meet.onclick = () => meetFriend(person.pose, person.actorRef?.floorY ?? 0);
       row.append(meet);
       $('#roster').append(row);
     }
@@ -527,7 +527,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     dorm: 'Babu Hostel · Room 107 & courtyard evenings',
     private: 'Jasmine Hostel · Room 204 & hostel nights',
   };
-  function go(key, spawn, angle) {
+  function go(key, spawn, angle, spawnY = 0) {
     world ??= hangouts(scene, campus, collision);
     snapCam = true;
     closePanel();
@@ -539,35 +539,43 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     if (room) {
       const at = spawn || [
         0,
-        ['stacks', 'informatics'].includes(key)
+        key === 'informatics'
           ? self
-            ? 7.22
-            : 8.6
-          : key === 'wash'
-            ? 1.65
-            : ['private', 'dorm'].includes(key)
-              ? 2.04
-              : 3.46,
+            ? 6.6
+            : 7.8
+          : key === 'stacks'
+            ? self
+              ? 7.22
+              : 8.6
+            : key === 'wash'
+              ? 1.65
+              : ['private', 'dorm'].includes(key)
+                ? 2.04
+                : 3.46,
       ];
-      travel.enterRoom(world.room(key), at, angle);
+      travel.enterRoom(world.room(key), at, angle, spawnY);
     }
     if (!spawn && memories[key]) say(memories[key]);
   }
-  function meetFriend(p) {
+  function meetFriend(p, floor = 0) {
     if (!p) return;
     const inside = !!interiors[p.zone],
-      obstacles = inside ? world.room(p.zone).collision : collision;
+      targetRoom = inside ? world.room(p.zone) : null,
+      obstacles = inside ? targetRoom.collision : collision,
+      py = inside ? (floor || (targetRoom.height?.(p.x, p.z, 0) ?? 0)) : 0;
     // Stand beside the other student so their body is visible in the follow camera.
     for (const d of [innerWidth < 550 ? 1 : 1.48, 0.92, 0.7])
       for (const turn of [PI / 2, -PI / 2, 1, -1, 2, -2, 0, PI]) {
         const a = p.yaw + turn,
           x = p.x + sin(a) * d,
           z = p.z + cos(a) * d;
-        if (!obstacles.clear(x, z) || !obstacles.clear((x + p.x) / 2, (z + p.z) / 2)) continue;
-        go(inside ? p.zone : 'campus', [x, z], first ? a : p.yaw + PI);
+        const fy = inside ? (targetRoom.height?.(x, z, py) ?? 0) : 0;
+        if (Math.abs(fy - py) > 0.45) continue;
+        if (!obstacles.clear(x, z, fy) || !obstacles.clear((x + p.x) / 2, (z + p.z) / 2, py)) continue;
+        go(inside ? p.zone : 'campus', [x, z], first ? a : p.yaw + PI, fy);
         return;
       }
-    go(inside ? p.zone : 'campus', [p.x, p.z], p.yaw);
+    go(inside ? p.zone : 'campus', [p.x, p.z], p.yaw, py);
   }
   const locations = [
     ['ground', 'Sports ground'],
@@ -764,8 +772,15 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       dz = (p.z - root.position.z) * mix;
     root.position.x += dx;
     root.position.z += dz;
+    if (snap) a.floorY = 0;
     a.jump = (a.jump || 0) + (p.jump - (a.jump || 0)) * mix;
-    root.position.y = (p.zone === 'campus' ? world.height(root.position.x, root.position.z) : 0) + a.jump;
+    const baseY =
+      p.zone === 'campus'
+        ? world.height(root.position.x, root.position.z)
+        : (world.room(p.zone)?.height?.(root.position.x, root.position.z, a.floorY ?? 0) ?? 0);
+    a.floorY = baseY;
+    if (a.person) a.person.actorRef = a;
+    root.position.y = baseY + a.jump;
     root.rotation.y += atan2(sin(p.yaw - root.rotation.y), cos(p.yaw - root.rotation.y)) * mix;
     if (a.item !== p.item) {
       a.item = p.item;

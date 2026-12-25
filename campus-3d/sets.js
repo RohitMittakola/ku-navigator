@@ -5,25 +5,27 @@ const navy = 0x21344b,
   wood = 0x9d5432,
   cream = 0xffedcd,
   metal = 0x384659;
-function monitor(g, x, z) {
-  box(g, x, 0.81, z, 0.39, 0.05, 0.24, metal);
-  box(g, x, 0.99, z, 0.06, 0.32, 0.052, metal);
-  soft(g, x, 1.18, z, 0.75, 0.45, 0.067, navy);
-  box(g, x, 1.18, z + 0.036, 0.69, 0.39, 0.01, 0x183553);
+function monitor(g, x, z, ry = 0) {
+  const m = node(g, x, 0, z);
+  m.rotation.y = ry;
+  box(m, 0, 0.81, 0, 0.39, 0.05, 0.24, metal);
+  box(m, 0, 0.99, 0, 0.06, 0.32, 0.052, metal);
+  soft(m, 0, 1.18, 0, 0.75, 0.45, 0.067, navy);
+  box(m, 0, 1.18, 0.036, 0.69, 0.39, 0.01, 0x183553);
   for (let k = 0; k < 7; k++)
     box(
-      g,
-      x - 0.21 + 0.035 * (k % 3),
+      m,
+      -0.21 + 0.035 * (k % 3),
       1.32 - k * 0.043,
-      z + 0.043,
+      0.043,
       0.144 + 0.058 * (k % 4),
       0.015,
       0.01,
       [0x77ffd7, 0xffc75c, 0x87d3fd][k % 3],
     );
-  box(g, x, 0.801, z + 0.36, 0.59, 0.032, 0.21, navy);
-  for (let j = 0; j < 4; j++) box(g, x, 0.82, z + 0.29 + j * 0.047, 0.54, 0.008, 0.03, 0x939eac);
-  oval(g, x + 0.39, 0.815, z + 0.32, 0.099, 0.067, 0.152, metal);
+  box(m, 0, 0.801, 0.36, 0.59, 0.032, 0.21, navy);
+  for (let j = 0; j < 4; j++) box(m, 0, 0.82, 0.29 + j * 0.047, 0.54, 0.008, 0.03, 0x939eac);
+  oval(m, 0.39, 0.815, 0.32, 0.099, 0.067, 0.152, metal);
 }
 export function makeRoom(id, night = false) {
   let bag, clock;
@@ -46,25 +48,28 @@ export function makeRoom(id, night = false) {
     solid(x, z, width, depth);
   }
   function bench(x, z, width) {
+    const leg = classroom ? 0x6f3e1f : metal;
     box(g, x, 0.433, z, width, 0.079, 0.4, 0xac6232);
     box(g, x, 0.82, z + 0.2, width, 0.257, 0.067, 0xab6741);
     for (const s of [-1, 1]) {
-      box(g, x + s * (width / 2 - 0.12), 0.46, z + 0.19, 0.05, 0.92, 0.05, metal);
-      box(g, x + s * (width / 2 - 0.12), 0.21, z - 0.16, 0.05, 0.42, 0.05, metal);
+      box(g, x + s * (width / 2 - 0.12), 0.46, z + 0.19, 0.05, 0.92, 0.05, leg);
+      box(g, x + s * (width / 2 - 0.12), 0.21, z - 0.16, 0.05, 0.42, 0.05, leg);
     }
     solid(x, z, width, 0.4);
   }
+  const wallTint = id === 'lab' ? 0xf6f7f5 : classroom ? 0xf6eba4 : cream;
+  const dadoTint = bath ? 0x469097 : id === 'lab' ? 0xe0e4e6 : classroom ? 0xeadc9c : 0x7ba69f;
   // An open aisle runs all the way to the interactive desk in each room.
-  box(g, 0, -0.09, 0, w * 2, 0.18, d * 2, bath ? 0x79aeb7 : 0xc3966b);
+  box(g, 0, -0.09, 0, w * 2, 0.18, d * 2, bath ? 0x79aeb7 : id === 'lab' ? 0xdde0db : 0xc3966b);
   for (let j = -Math.floor(w); j <= w; j++) box(g, j, 0.002, 0, 0.012, 0.004, d * 2, 0x996e58);
   for (let j = -Math.floor(d); j <= d; j++) box(g, 0, 0.003, j, w * 2, 0.004, 0.012, 0x996e58);
   for (const s of [-1, 1]) {
-    box(g, 0, 1.88, s * d, 2 * w, 3.78, 0.15, cream).castShadow = false;
+    box(g, 0, 1.88, s * d, 2 * w, 3.78, 0.15, wallTint).castShadow = false;
     solid(0, s * d, w * 2, 0.18);
-    box(g, s * w, 1.88, 0, 0.15, 3.78, 2 * d, cream).castShadow = false;
+    box(g, s * w, 1.88, 0, 0.15, 3.78, 2 * d, wallTint).castShadow = false;
     solid(s * w, 0, 0.18, d * 2);
-    box(g, s * (w - 0.08), 0.48, 0, 0.05, 0.96, d * 2, bath ? 0x469097 : 0x7ba69f);
-    box(g, 0, 0.48, s * (d - 0.08), w * 2, 0.96, 0.05, bath ? 0x469097 : 0x7ba69f);
+    box(g, s * (w - 0.08), 0.48, 0, 0.05, 0.96, d * 2, dadoTint);
+    box(g, 0, 0.48, s * (d - 0.08), w * 2, 0.96, 0.05, dadoTint);
     box(g, s * (w - 0.093), 0.079, 0, 0.06, 0.156, d * 2, metal);
     box(g, 0, 0.079, s * (d - 0.093), w * 2, 0.156, 0.06, metal);
   }
@@ -222,8 +227,8 @@ export function makeRoom(id, night = false) {
     }
   } else {
     for (const s of [-1, 1]) for (const j of [-1, 1]) windowBay((w - 0.13) * s, j * 2.14, (-s * Math.PI) / 2);
-    box(g, 0, 2.14, -d + 0.15, 6.32, 2.34, 0.141, wood);
-    box(g, 0, 2.14, -d + 0.23, 6.14, 2.18, 0.04, 0x154d42);
+    box(g, 0, id === 'lab' ? 2.42 : 2.14, -d + 0.15, 6.32, id === 'lab' ? 1.72 : 2.34, 0.141, wood);
+    box(g, 0, id === 'lab' ? 2.42 : 2.14, -d + 0.23, 6.14, id === 'lab' ? 1.56 : 2.18, 0.04, 0x154d42);
     const title = classroom
       ? 'DATA STRUCTURES'
       : library
@@ -231,14 +236,14 @@ export function makeRoom(id, night = false) {
         : id === 'lab'
           ? 'INFORMATICS   /   LAB 01'
           : 'DIGITAL LIBRARY';
-    label(g, 0, 2.63, -d + 0.26, 5.9, 0.548, title, '#154d42', '#fff7c9');
+    label(g, 0, id === 'lab' ? 2.79 : 2.63, -d + 0.26, 5.9, 0.48, title, '#154d42', '#fff7c9');
     label(
       g,
       0,
-      2.06,
+      id === 'lab' ? 2.34 : 2.06,
       -d + 0.26,
       5.4,
-      0.41,
+      0.38,
       classroom
         ? 'STACK     /     Last in, first out'
         : library
@@ -249,32 +254,60 @@ export function makeRoom(id, night = false) {
     label(
       g,
       0,
-      1.55,
+      id === 'lab' ? 1.92 : 1.55,
       -d + 0.26,
       5.4,
-      0.34,
+      0.32,
       classroom
         ? 'push ( memories )     •     pop ( )  ==  never'
         : lab
-          ? 'gcc memory.c -o forever  •  Workstation 07'
+          ? 'gcc memory.c -o forever  •  Wall Workstations'
           : 'Algorithms    /    Programming    /    Networks',
       '#154d42',
     );
-    for (let j = 0; j < 3; j++)
-      for (let s of [-1, 1]) {
-        const z = -2.25 + j * 2.16,
-          x = s * 2.5;
-        table(x, z, 3.59, 0.82);
-        bench(x, z + 0.732, 3.38);
-        for (let i = -1; i <= 1; i++) {
-          if (lab) monitor(g, x + i, z - 0.17);
-          else {
-            box(g, x + i, 0.8, z, 0.51, 0.022, 0.33, cream).rotation.y = i * 0.102;
-            box(g, x + i, 0.812, z, 0.01, 0.008, 0.29, wood);
-            box(g, x + i + 0.17, 0.829, z + 0.04, 0.026, 0.021, 0.231, 0x174f93).rotation.y = 0.3;
-          }
+    if (id === 'lab') {
+      // White-walled Lab 01: tables stick to perimeter walls + large center faculty & incharge table.
+      table(0, -d + 0.48, w * 2 - 1.7, 0.72);
+      for (const mx of [-3.6, -1.8, 0, 1.8, 3.6]) {
+        monitor(g, mx, -d + 0.28, 0);
+        solid(mx, -d + 1.18, 0.48, 0.48);
+        box(g, mx, 0.44, -d + 1.18, 0.44, 0.07, 0.44, 0x2a3946);
+      }
+      for (const s of [-1, 1]) {
+        table(s * (w - 0.48), -0.3, 0.72, d * 2 - 2.0);
+        for (const mz of [-3.2, -1.1, 1.0, 3.1]) {
+          monitor(g, s * (w - 0.28), mz, (-s * Math.PI) / 2);
+          solid(s * (w - 1.18), mz, 0.48, 0.48);
+          box(g, s * (w - 1.18), 0.44, mz, 0.44, 0.07, 0.44, 0x2a3946);
         }
       }
+      // Big central desk for Professors & Lab In-charges (spawn [0, 3.46] remains open).
+      table(0, -0.45, 2.5, 1.35);
+      label(g, 0, 0.45, 0.25, 2.1, 0.34, 'PROFESSORS & LAB IN-CHARGE', '#173e52', '#fff7d4');
+      monitor(g, -0.55, -0.65, 0);
+      for (let k = 0; k < 3; k++) box(g, 0.6, 0.8 + k * 0.05, -0.45, 0.44, 0.045, 0.32, [0x912c2c, 0x1e5c52, 0x223b5e][k]);
+      for (const cx of [-0.65, 0.65]) {
+        solid(cx, -1.45, 0.56, 0.56);
+        box(g, cx, 0.45, -1.45, 0.52, 0.08, 0.52, 0x27323c);
+        box(g, cx, 0.82, -1.7, 0.5, 0.7, 0.08, 0x1e272f);
+      }
+    } else {
+      for (let j = 0; j < 3; j++)
+        for (let s of [-1, 1]) {
+          const z = -2.25 + j * 2.16,
+            x = s * 2.5;
+          table(x, z, 3.59, 0.82);
+          bench(x, z + 0.732, 3.38);
+          for (let i = -1; i <= 1; i++) {
+            if (lab) monitor(g, x + i, z - 0.17);
+            else {
+              box(g, x + i, 0.8, z, 0.51, 0.022, 0.33, cream).rotation.y = i * 0.102;
+              box(g, x + i, 0.812, z, 0.01, 0.008, 0.29, wood);
+              box(g, x + i + 0.17, 0.829, z + 0.04, 0.026, 0.021, 0.231, 0x174f93).rotation.y = 0.3;
+            }
+          }
+        }
+    }
     if (library)
       for (let s of [-1, 1]) {
         box(g, s * 3.42, 1.61, -4.72, 3.41, 3.22, 0.51, wood);
