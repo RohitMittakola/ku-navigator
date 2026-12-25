@@ -353,12 +353,17 @@ body:has(#directory:not([hidden])) #actionsMenu {
   right: calc(var(--edge) + 55px);
 }
 #actionsMenu {
-  width: 248px;
+  width: 268px;
   bottom: 157px;
   right: calc(var(--edge) + 55px);
   padding: 12px;
-  max-height: 55dvh;
+  max-height: 58dvh;
   overflow: auto;
+}
+#actionsMenu #snapPhoto {
+  grid-column: 1 / -1;
+  background: #124e42;
+  color: #fffef7;
 }
 #actionsMenu #perspective,
 #actionsMenu #carry {

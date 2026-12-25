@@ -188,6 +188,7 @@ export function makeHall(id) {
     monitor(-0.97, -8);
     plaque(0, 2.7, -10.63, 4.13, 1.1, 'INFORMATICS   /   KU');
     plaque(0, 2, -10.63, 4.1, 0.32, 'KAKATIYA UNIVERSITY');
+    plaque(0, 1.48, -10.63, 4.1, 0.28, 'ALUMNI  •  MEMORIES NEVER LOG OUT', '#824438');
     for (const s of [-1, 1]) plant(2.03 * s, -6.39);
   }
   g.add(new T.HemisphereLight(0xfff5e9, 0xffe2bc, 1.63));

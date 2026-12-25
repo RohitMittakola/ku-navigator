@@ -268,7 +268,7 @@ function handle(ws, msg) {
       (zone === 'campus'
         ? x < -980 || x > 1060 || z < -1130 || z > 575
         : Math.abs(x) > 13 || Math.abs(z) > 13) ||
-      !['stand', 'wave', 'tea', 'sit', 'study', 'dance', 'crouch'].includes(gesture)
+      !['stand', 'wave', 'tea', 'sit', 'study', 'dance', 'crouch', 'namaste', 'salute', 'clap', 'selfie', 'laugh', 'heart'].includes(gesture)
     )
       return;
     const item = ['bag', 'book', 'pen'].includes(msg.item) ? msg.item : '';

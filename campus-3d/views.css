@@ -188,6 +188,13 @@
 #joystick.held span {
   background: #d7f5a4;
 }
+#joystick.sprinting {
+  border-color: #ffcf63;
+  box-shadow: 0 0 0 3px #ffcf6355, 0 5px 15px #13382c30;
+}
+#joystick.sprinting span {
+  background: #ffcf63;
+}
 #travelTools {
   bottom: 48px;
   right: calc(var(--edge) + 55px);

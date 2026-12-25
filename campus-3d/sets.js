@@ -254,9 +254,9 @@ export function makeRoom(id, night = false) {
       5.4,
       0.34,
       classroom
-        ? 'push ( 4 )       push ( 7 )       pop ( )   =   ?'
+        ? 'push ( memories )     •     pop ( )  ==  never'
         : lab
-          ? 'Workstation  07     •     Ready'
+          ? 'gcc memory.c -o forever  •  Workstation 07'
           : 'Algorithms    /    Programming    /    Networks',
       '#154d42',
     );

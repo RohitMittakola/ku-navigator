@@ -259,12 +259,29 @@ export function student(parent, look = 'checks') {
   tube(cup, 0, 0, 0, 0.08, 0.105, 0.08, 0xe99c59);
   tube(cup, 0, 0.052, 0, 0.084, 0.012, 0.084, 0xffdfab);
   tube(cup, 0, 0.059, 0, 0.074, 0.005, 0.074, 0x814124);
+  const phone = node(sides[1].elbow, 0, -0.335, 0.06);
+  box(phone, 0, 0, 0, 0.082, 0.155, 0.016, 0x161c24);
+  box(phone, 0, 0, 0.01, 0.07, 0.132, 0.005, 0x85d4ff);
   const blob = new T.Mesh(shadowGeometry, shadowMaterial);
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.035;
   blob.scale.set(0.34, 0.28, 1);
   root.add(blob);
-  const mix = { sit: 0, sleep: 0, sip: 0, study: 0, wave: 0, crouch: 0, dance: 0 };
+  const mix = {
+    sit: 0,
+    sleep: 0,
+    sip: 0,
+    study: 0,
+    wave: 0,
+    crouch: 0,
+    dance: 0,
+    namaste: 0,
+    salute: 0,
+    clap: 0,
+    selfie: 0,
+    laugh: 0,
+    heart: 0,
+  };
   let tween,
     phase = 0,
     walk = 0,
@@ -278,6 +295,12 @@ export function student(parent, look = 'checks') {
       wave: +(name === 'wave'),
       crouch: +(name === 'crouch'),
       dance: +(name === 'dance'),
+      namaste: +(name === 'namaste'),
+      salute: +(name === 'salute'),
+      clap: +(name === 'clap'),
+      selfie: +(name === 'selfie'),
+      laugh: +(name === 'laugh'),
+      heart: +(name === 'heart'),
     };
     tween?.stop();
     if (instant) Object.assign(mix, goal);
@@ -287,22 +310,30 @@ export function student(parent, look = 'checks') {
     tween?.update(time);
     const dt = lastTime && time > lastTime ? Math.min(0.1, (time - lastTime) * 0.001) : 0;
     lastTime = time;
-    const { sin, cos } = Math,
+    const { sin, cos, abs } = Math,
       t = time * 0.001 + index;
     const moving = step > 0,
-      { sit, sleep, study, sip } = mix;
+      { sit, sleep, study, sip, namaste, salute, clap, selfie, laugh, heart } = mix;
     walk += ((moving ? 1 : 0) - walk) * (dt ? 1 - Math.exp(-dt * 14) : 1);
     phase += step * 3.5;
-    const bounce = 0.054 * Math.abs(sin(phase)) * walk + 0.006 * sin(t * 2) * (1 - walk);
+    const bounce = 0.054 * abs(sin(phase)) * walk + 0.006 * sin(t * 2) * (1 - walk);
     rig.position.y = 0.91 + bounce - 0.372 * sit - 0.08 * sleep;
     rig.rotation.x = (-Math.PI / 2) * sleep;
-    chest.rotation.x = 0.12 * walk + study * 0.105;
-    rig.position.y -= 0.33 * mix.crouch + 0.068 * mix.dance * Math.abs(sin(t * 6));
+    chest.rotation.x = 0.12 * walk + study * 0.105 + namaste * 0.14 - laugh * (0.12 + 0.07 * sin(t * 11));
+    rig.position.y -= 0.33 * mix.crouch + 0.068 * mix.dance * abs(sin(t * 6));
     chest.rotation.x += 0.36 * mix.crouch;
-    chest.rotation.z = 0.21 * mix.dance * sin(t * 6);
+    chest.rotation.z = 0.21 * mix.dance * sin(t * 6) - 0.08 * selfie;
     chest.rotation.y = -0.105 * cos(phase) * walk + 0.035 * sin(t * 0.9) * (1 - walk);
-    head.rotation.x = 0.045 * sin(t * 1.8) + 0.075 * study - 0.126 * sip;
+    head.rotation.x =
+      0.045 * sin(t * 1.8) +
+      0.075 * study -
+      0.126 * sip +
+      0.18 * namaste -
+      0.06 * salute +
+      0.06 * sin(t * 9) * clap -
+      (0.16 + 0.08 * sin(t * 11)) * laugh;
     head.rotation.y = 0.125 * sin(t * 0.86) * (1 - walk);
+    head.rotation.z = -0.14 * selfie;
     const air = Math.min(1, jump * 2.7);
     blob.position.y = 0.035 - jump;
     blob.visible = sleep < 0.5;
@@ -321,26 +352,57 @@ export function student(parent, look = 'checks') {
       shoe.rotation.x = -thigh.rotation.x - shin.rotation.x;
       const drink = s < 0 ? sip : 0;
       const sipping = drink * (0.5 + 0.5 * cos(t * 2));
-      arm.rotation.x = -swing * 0.58 - 0.29 * sit - 0.33 * study - 1.14 * drink;
+      arm.rotation.x =
+        -swing * 0.58 -
+        0.29 * sit -
+        0.33 * study -
+        1.14 * drink -
+        0.65 * namaste -
+        (s > 0 ? 1.48 * salute : 0) -
+        0.72 * clap -
+        (s > 0 ? 1.42 : 0.95) * selfie -
+        0.58 * laugh -
+        0.22 * heart;
       elbow.rotation.x =
         -0.12 -
         0.52 * walk -
         0.98 * sit -
         0.43 * study -
-        1.21 * drink +
+        1.21 * drink -
+        0.95 * namaste -
+        (s > 0 ? 1.42 * salute : 0) -
+        0.95 * clap -
+        (s > 0 ? 0.32 : 0.72) * selfie -
+        (0.95 + 0.18 * sin(t * 11)) * laugh +
+        0.12 * heart +
         0.05 * study * sin(t * 9 + s);
-      arm.rotation.z = s * (0.09 + 0.03 * sin(t * 2.1) - 0.13 * study - 0.37 * drink - 0.27 * sipping);
+      arm.rotation.z =
+        s *
+        (0.09 +
+          0.03 * sin(t * 2.1) -
+          0.13 * study -
+          0.37 * drink -
+          0.27 * sipping +
+          0.25 * namaste +
+          0.22 * clap +
+          (s > 0 ? 0.42 * salute : 0) +
+          (s > 0 ? 0.22 : -0.22) * selfie +
+          2.35 * heart);
       elbow.rotation.x -= 0.38 * sipping;
       arm.rotation.z += air * 0.77 * s + mix.dance * s * (1.85 + 0.52 * sin(t * 6 + s));
       arm.rotation.x -= 0.7 * mix.crouch;
       elbow.rotation.x -= 0.65 * mix.dance;
-      if (s === 1) {
-        arm.rotation.z += s * mix.wave * 1.93;
-        elbow.rotation.z = s * mix.wave * (0.93 + 0.33 * sin(t * 5));
-      }
+      elbow.rotation.z =
+        s *
+        (1.12 * heart -
+          0.95 * namaste -
+          (0.78 + 0.22 * sin(t * 10)) * clap +
+          (s === 1 ? mix.wave * (0.93 + 0.33 * sin(t * 5)) : 0));
       if (s < 0) cup.rotation.x = -arm.rotation.x - elbow.rotation.x - 0.37 * drink;
+      if (s > 0) phone.rotation.x = -0.35;
     }
     cup.visible = sip > 0.25;
+    phone.visible = selfie > 0.25;
   }
   function wear(ready, items = []) {
     lanyard.visible = ready;

@@ -518,6 +518,15 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
   };
 
   // Only virtual positions produced by Walk are sent. GPS, Orbit and Fly cameras never produce poses.
+  const memories = {
+    informatics: 'Informatics Hall · Back where MCA & M.Sc memories started',
+    class: 'Informatics Classroom · Front bench, back bench, same memories',
+    lab: 'Computer Lab 01 · Endless code, bugs & late evening labs',
+    tea: 'Gate 1 Chai Stall · Irani chai & batch stories',
+    hall: 'University Auditorium · Convocation & cultural stage',
+    dorm: 'Babu Hostel · Room 107 & courtyard evenings',
+    private: 'Jasmine Hostel · Room 204 & hostel nights',
+  };
   function go(key, spawn, angle) {
     world ??= hangouts(scene, campus, collision);
     snapCam = true;
@@ -542,6 +551,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       ];
       travel.enterRoom(world.room(key), at, angle);
     }
+    if (!spawn && memories[key]) say(memories[key]);
   }
   function meetFriend(p) {
     if (!p) return;
@@ -637,6 +647,17 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       closePanel();
       travel.kick();
     };
+  $('#snapPhoto').onclick = () => {
+    closePanel();
+    travel.draw();
+    const c = document.querySelector('#map canvas');
+    if (!c) return;
+    const link = document.createElement('a');
+    link.download = 'ku-campus-memory.png';
+    link.href = c.toDataURL('image/png');
+    link.click();
+    say('Saved campus memory photo');
+  };
   function nearby(pos, room) {
     const action = $('#enterRoom');
     let dest, second;
@@ -768,14 +789,14 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     a.tick(time, step, a.jump);
     root.visible = true;
   }
-  function render(camera, pos, room, yaw, pitch, jump, groundY, heading) {
+  function render(camera, pos, room, yaw, pitch, jump, groundY, heading, boosting = false, aimYaw = yaw) {
     const now = performance.now(),
       dt = clamp((now - previousFrame) * 0.001, 0.001, 0.15);
     previousFrame = now;
     if (until && now >= until) stand();
     const zone = room?.id || 'campus',
       parent = room?.scene || scene;
-    const facing = heading + PI;
+    const facing = (first ? aimYaw : heading) + PI;
     const p = {
       x: round3(pos.x),
       z: round3(pos.z),
@@ -805,7 +826,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     poseActor(local, p, parent, now, dt, true);
     const seated = gesture === 'sit' || gesture === 'study' || gesture === 'crouch';
     const baseFov = camera.aspect < 0.8 ? 81 : 65;
-    let targetFov = baseFov;
+    let targetFov = baseFov + (boosting && !first ? 4.5 : 0);
     if (!first) {
       const maxRange = room ? 3.18 : 4.12;
       let targetRange = maxRange;

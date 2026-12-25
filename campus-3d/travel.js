@@ -118,7 +118,9 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     const [x, z] = room.collision.landing(...at);
     pos.set(x, eye, z);
     yaw = heading;
+    bodyHeading = heading;
     pitch = 0;
+    glance = tilt = 0;
     jump = velocity = 0;
     document.body.classList.add('indoors');
     $('#leaveRoom').hidden = false;
@@ -148,7 +150,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     $('#instructions').textContent =
       text ||
       (following()
-        ? 'Drag to look · Release to face forward'
+        ? 'Drag to aim · Hold Eye or Alt to free-look'
         : mode === 'walk'
           ? 'Tap the ground to walk · Drag to look'
           : 'Drag to look around');
@@ -186,8 +188,12 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   };
   let mode = '',
     yaw = 0,
+    bodyHeading = 0,
     pitch = 0,
     fast = false,
+    joySprint = false,
+    boosting = false,
+    altFreeLook = false,
     frame = 0,
     previous = 0,
     drag = null;
@@ -384,7 +390,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       elevation = pitch + tilt;
     camera.rotation.set(elevation, azimuth, 0, 'YXZ');
     if (mode === 'walk' && shared?.active)
-      shared.render(camera, pos, room, azimuth, elevation, jump, groundY, yaw);
+      shared.render(camera, pos, room, azimuth, elevation, jump, groundY, bodyHeading, boosting, yaw);
     paint(camera, azimuth, undefined, undefined, room?.scene);
     if (!room) locator();
     lastDraw = performance.now();
@@ -413,9 +419,10 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     keys.clear();
     drag = null;
     glance = tilt = 0;
+    joySprint = boosting = altFreeLook = false;
     axes.side = axes.ahead = axes.lift = 0;
     knob.style.transform = '';
-    stick.classList.remove('held');
+    stick.classList.remove('held', 'sprinting');
   }
   function switchSpeed(value) {
     fast = value;
@@ -526,6 +533,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       origin.copy(pos);
     }
     mode = next;
+    bodyHeading = yaw;
     if (following()) pitch = 0;
     message();
     $('#speedHint').textContent = matchMedia('(pointer: coarse)').matches
@@ -537,8 +545,8 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
         : 'WASD to move · Q / E to turn · Shift to run';
     if (shared?.active && !flying)
       $('#speedHint').textContent = matchMedia('(pointer:coarse)').matches
-        ? 'Steer with the stick · Sprint to run'
-        : 'W/S move · A/D turn · Shift run · Space jump';
+        ? 'Push top of stick to Sprint · Jump · Crouch'
+        : 'WASD move · Shift sprint · Space jump · C crouch · V POV';
     resize();
     kick();
   }
@@ -552,14 +560,16 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     let side = axes.side + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
     const lift = axes.lift + held('KeyE') - held('KeyQ');
     const flying = mode === 'fly';
-    if (following() && !drag && (glance || tilt)) {
-      const decay = Math.exp(-dt * 11);
+    const peeking = (drag?.free || altFreeLook) && following();
+    if (following() && !peeking && (glance || tilt)) {
+      const decay = Math.exp(-dt * 12);
       glance *= decay;
       tilt *= decay;
       if (Math.abs(glance) + Math.abs(tilt) < 0.001) glance = tilt = 0;
       draw();
     }
     if (!ahead && !side && !lift && !goal.visible && !velocity && !jump) {
+      boosting = false;
       if (!flying && shared?.active) {
         if (shared.animating || time - lastDraw > 45) draw();
         frame = requestAnimationFrame(tick);
@@ -575,12 +585,9 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       }
     }
     if (!flying) yaw -= lift * dt * 1.85;
-    if (following()) {
-      yaw -= side * dt * 2.35;
-      side = 0;
-      if (goal.visible) yaw = Math.atan2(pos.x - goal.position.x, pos.z - goal.position.z);
-    }
-    const boost = fast || held('ShiftLeft', 'ShiftRight');
+    if (following() && goal.visible) yaw = Math.atan2(pos.x - goal.position.x, pos.z - goal.position.z);
+    const boost = fast || joySprint || held('ShiftLeft', 'ShiftRight');
+    boosting = !flying && boost && !!(ahead || side || goal.visible);
     const speed = flying ? (boost ? 64 : 18) : boost ? 7.8 : 2.65;
     const step = (speed * dt) / Math.max(1, hypot(side, ahead, flying ? lift : 0));
     let dx = (side * cos(yaw) - ahead * sin(yaw)) * step;
@@ -597,6 +604,11 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       }
       dx = vx * Math.min(step / distance, 1);
       dz = vz * Math.min(step / distance, 1);
+    }
+    if (following() && hypot(dx, dz) > 0.0005) {
+      const targetHeading = Math.atan2(-dx, -dz);
+      const diff = Math.atan2(sin(targetHeading - bodyHeading), cos(targetHeading - bodyHeading));
+      bodyHeading += diff * (1 - Math.exp(-dt * 15));
     }
     if (flying) {
       pos.x = clamp(pos.x + dx, -980, 1060);
@@ -637,18 +649,41 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     'ShiftRight',
   ];
   document.addEventListener('keydown', (e) => {
-    if (
-      e.code === 'Space' &&
+    if (e.code === 'AltLeft' || e.code === 'AltRight') {
+      altFreeLook = true;
+      return;
+    }
+    const readyWalk =
       shared?.active &&
       mode === 'walk' &&
       !e.target.matches('input,textarea') &&
       !document.querySelector('dialog[open]') &&
-      $('#directory').hidden
-    ) {
-      if (e.target.matches('button:focus-visible') && e.target.id !== 'jump') return;
-      e.preventDefault();
-      if (!e.repeat) jumpNow();
-      return;
+      $('#directory').hidden;
+    if (readyWalk && !e.repeat) {
+      if (e.code === 'Space') {
+        if (e.target.matches('button:focus-visible') && e.target.id !== 'jump') return;
+        e.preventDefault();
+        jumpNow();
+        return;
+      }
+      if (e.code === 'KeyC') {
+        e.preventDefault();
+        $('#duck').click();
+        return;
+      }
+      if (e.code === 'KeyV') {
+        e.preventDefault();
+        $('#quickView').click();
+        return;
+      }
+      if (e.code === 'KeyF') {
+        const portal = $('#enterRoom:not([hidden]), #leaveRoom:not([hidden])');
+        if (portal) {
+          e.preventDefault();
+          portal.click();
+          return;
+        }
+      }
     }
     if (
       !mode ||
@@ -666,7 +701,14 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     keys.add(e.code);
     kick();
   });
-  document.addEventListener('keyup', (e) => keys.delete(e.code));
+  document.addEventListener('keyup', (e) => {
+    if (e.code === 'AltLeft' || e.code === 'AltRight') {
+      altFreeLook = false;
+      kick();
+      return;
+    }
+    keys.delete(e.code);
+  });
   window.addEventListener('blur', stop);
   window.addEventListener('focus', kick);
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : kick()));
@@ -675,18 +717,18 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       if (!mode || drag) return;
       dismiss();
       surface.setPointerCapture(e.pointerId);
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0 };
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0, free: surface !== canvas };
     });
     surface.addEventListener('pointermove', (e) => {
       if (!mode || drag?.id !== e.pointerId) return;
       const factor = 3.8 / Math.max(460, Math.min(innerWidth, innerHeight));
       drag.travel += hypot(e.clientX - drag.x, e.clientY - drag.y);
-      if (following()) {
+      if (following() && (drag.free || altFreeLook)) {
         glance = clamp(glance - (e.clientX - drag.x) * factor, -PI, PI);
         tilt = clamp(tilt - (e.clientY - drag.y) * factor, -1.18, 1.1);
       } else {
         yaw -= (e.clientX - drag.x) * factor;
-        pitch = clamp(pitch - (e.clientY - drag.y) * factor, -1.55, 1.55);
+        pitch = clamp(pitch - (e.clientY - drag.y) * factor, following() ? -0.95 : -1.55, following() ? 0.95 : 1.55);
       }
       drag.x = e.clientX;
       drag.y = e.clientY;
@@ -695,6 +737,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     surface.addEventListener('pointerup', (e) => {
       if (
         mode === 'walk' &&
+        !following() &&
         drag?.id === e.pointerId &&
         surface === canvas &&
         drag.travel < 6 &&
@@ -718,9 +761,12 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       r = b.width * 0.34;
     const x = e.clientX - b.x - b.width / 2,
       y = e.clientY - b.y - b.height / 2;
-    const dist = Math.max(r, hypot(x, y));
+    const rawDist = hypot(x, y);
+    const dist = Math.max(r, rawDist);
     axes.side = x / dist;
     axes.ahead = -y / dist;
+    joySprint = following() && axes.ahead > 0.82 && rawDist > r * 1.18;
+    stick.classList.toggle('sprinting', joySprint);
     knob.style.transform = 'translate(' + axes.side * r + 'px,' + -axes.ahead * r + 'px)';
     kick();
   };
@@ -735,8 +781,9 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
   };
   stick.onlostpointercapture = () => {
     axes.side = axes.ahead = 0;
+    joySprint = false;
     knob.style.transform = '';
-    stick.classList.remove('held');
+    stick.classList.remove('held', 'sprinting');
   };
   document.querySelectorAll('[data-lift]').forEach((button) => {
     button.onpointerdown = (e) => {
@@ -775,6 +822,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     },
     north() {
       yaw = 0;
+      bodyHeading = 0;
       glance = tilt = 0;
       draw();
     },
