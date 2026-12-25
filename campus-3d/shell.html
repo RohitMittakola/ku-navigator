@@ -9,7 +9,21 @@
 </head>
 <body>
 <main id="map" aria-label="Interactive Kakatiya University campus">
-  <div id="loading" role="status">Building Kakatiya University…</div>
+  <div id="loading" role="status" aria-live="polite">
+    <div class="introCard">
+      <div class="introCrest" aria-hidden="true">
+        <svg viewBox="0 0 120 84" width="112" height="78" fill="none">
+          <path class="archGlow" d="M18 74V34M28 74V34M92 74V34M102 74V34M12 34h96M16 25h88M24 17h72M34 11h52M42 74h36" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          <path class="archDetail" d="M36 34v7m8-7v7m8-7v7m8-7v7m8-7v7m8-7v7m8-7v7M23 11l-7 10M97 11l7 10M48 11q12-8 24 0" stroke="#ffcf63" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="introKicker">Kakatiya University · Hanamkonda</div>
+      <strong class="introTitle">KU Navigator</strong>
+      <p id="introTag">Walking the avenues from Main Gate to Informatics…</p>
+      <div class="introBar" aria-hidden="true"><span id="introFill"></span></div>
+      <small id="introStep">Building Kakatiya University…</small>
+    </div>
+  </div>
   <svg id="routeLayer" aria-hidden="true" hidden>
     <path id="accuracyRing" fill="#2779ff25" stroke="#2366ca80" stroke-width="1.5"/>
     <g fill="none" stroke-linecap="round" stroke-linejoin="round">

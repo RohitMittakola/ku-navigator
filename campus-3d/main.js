@@ -233,7 +233,7 @@ $('#search').onkeydown = (e) => {
 };
 $('#dismiss').onclick = dismiss;
 document.addEventListener('keydown', (e) => {
-  if (document.querySelector('dialog[open]') || e.target.closest('#social')) return;
+  if (!ready || document.querySelector('dialog[open]') || e.target.closest('#social')) return;
   if (e.key === 'Escape') {
     stopMotion();
     if ($('#directory').hidden && isTravel()) changeView('map');
@@ -728,7 +728,7 @@ controls.addEventListener('change', draw);
 let down;
 canvas.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
 canvas.addEventListener('click', (e) => {
-  if (isTravel() || solo || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  if (!ready || isTravel() || solo || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
   ray.setFromCamera({ x: (2 * e.clientX) / innerWidth - 1, y: 1 - (2 * e.clientY) / innerHeight }, camera);
   const hit = ray.intersectObjects(campus.selectable, false)[0];
   if (hit) {
@@ -752,6 +752,7 @@ canvas.addEventListener('click', (e) => {
   }
 });
 window.addEventListener('resize', () => {
+  if (!ready) return;
   const portrait = camera.aspect < 1;
   resize();
   if (view === 'gps') return gps.resize();
@@ -760,68 +761,100 @@ window.addEventListener('resize', () => {
   else draw();
 });
 document.addEventListener('visibilitychange', stopMotion);
-const collision = makeCollision();
-const campus = makeCampus(scene, collision);
-const travel = makeTravel(canvas, collision, campus, paint, dismiss, scene);
-const shared = community({
-  scene,
-  travel,
-  campus,
-  collision,
-  refresh: () => (isTravel() ? travel.draw() : draw()),
-  walk(id, [x, z, yaw]) {
-    selected = places.find((p) => p.id === id) || nearest({ x, z });
-    setView('walk');
-    travel.start('walk', null, { position: new T.Vector3(x, 0, z), yaw });
-  },
-});
-travel.attach(shared);
-const gps = makeGps(campus, {
-  camera,
-  draw,
-  move,
-  state,
-  choose: () => {
-    filter = 'All';
-    $('#search').value = '';
-    directory();
-  },
-  exit: () => {
-    setView('map');
-    if (shared.active) overview();
-    else draw();
-  },
-});
-const skyGeo = new T.SphereGeometry(1400, 40, 48);
-const colors = [];
-const haze = new T.Color('#dce7dc'),
-  skyBlue = new T.Color('#478bc8');
-for (let i = 0; i < skyGeo.attributes.position.count; i++) {
-  const y = skyGeo.attributes.position.getY(i) / 1400;
-  colors.push(
-    ...haze
-      .clone()
-      .lerp(skyBlue, Math.min(1, Math.max(0, y) * 1.82) ** 0.72)
-      .toArray(),
-  );
+let campus, travel, shared, gps, sky;
+const tickFrame = () =>
+  Promise.race([
+    new Promise((resolve) => requestAnimationFrame(resolve)),
+    new Promise((resolve) => setTimeout(resolve, 45)),
+  ]);
+function setLoad(pct, step, tag) {
+  const fill = $('#introFill'),
+    st = $('#introStep'),
+    tg = $('#introTag');
+  if (fill) fill.style.width = pct + '%';
+  if (st) st.textContent = step;
+  if (tg && tag) tg.textContent = tag;
 }
-skyGeo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-const sky = new T.Mesh(
-  skyGeo,
-  new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }),
-);
-skyLight(sky.material, campus.noiseMap);
-sky.renderOrder = -1;
-scene.add(sky);
-resize();
-camera.position.set(-75, 90, -250);
-controls.target.set(-139, 0, -366);
-controls.update();
-ready = true;
-const [modeId, placeId] = location.hash.slice(1).split('/');
-selected = places.find((p) => p.id === placeId) ?? selected;
-setView(modeId === 'walk' ? 'walk' : 'orbit');
-focusPlace(selected, true);
-if (modeId === 'inside') visit();
-if (modeId === 'friends') $('#friends').click();
-$('#loading').remove();
+async function boot() {
+  const collision = makeCollision();
+  setLoad(26, 'Mapping roads, canal & terrain…', 'Walking the avenues from Main Gate to Informatics…');
+  await tickFrame();
+  campus = makeCampus(scene, collision);
+  setLoad(64, 'Raising 44 landmarks & woodland…', 'Central Library, Auditorium, Hostels & Gate 1 Chai…');
+  await tickFrame();
+  travel = makeTravel(canvas, collision, campus, paint, dismiss, scene);
+  shared = community({
+    scene,
+    travel,
+    campus,
+    collision,
+    refresh: () => (isTravel() ? travel.draw() : draw()),
+    walk(id, [x, z, yaw]) {
+      selected = places.find((p) => p.id === id) || nearest({ x, z });
+      setView('walk');
+      travel.start('walk', null, { position: new T.Vector3(x, 0, z), yaw });
+    },
+  });
+  travel.attach(shared);
+  gps = makeGps(campus, {
+    camera,
+    draw,
+    move,
+    state,
+    choose: () => {
+      filter = 'All';
+      $('#search').value = '';
+      directory();
+    },
+    exit: () => {
+      setView('map');
+      if (shared.active) overview();
+      else draw();
+    },
+  });
+  setLoad(86, 'Lighting sky, reflections & shadows…', 'Department of Informatics · Memories never log out');
+  await tickFrame();
+  const skyGeo = new T.SphereGeometry(1400, 40, 48);
+  const colors = [];
+  const haze = new T.Color('#dce7dc'),
+    skyBlue = new T.Color('#478bc8');
+  for (let i = 0; i < skyGeo.attributes.position.count; i++) {
+    const y = skyGeo.attributes.position.getY(i) / 1400;
+    colors.push(
+      ...haze
+        .clone()
+        .lerp(skyBlue, Math.min(1, Math.max(0, y) * 1.82) ** 0.72)
+        .toArray(),
+    );
+  }
+  skyGeo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  sky = new T.Mesh(
+    skyGeo,
+    new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }),
+  );
+  skyLight(sky.material, campus.noiseMap);
+  sky.renderOrder = -1;
+  scene.add(sky);
+  resize();
+  camera.position.set(-75, 90, -250);
+  controls.target.set(-139, 0, -366);
+  controls.update();
+  renderer.compile(scene, camera);
+  ready = true;
+  const [modeId, placeId] = location.hash.slice(1).split('/');
+  selected = places.find((p) => p.id === placeId) ?? selected;
+  setView(modeId === 'walk' ? 'walk' : 'orbit');
+  focusPlace(selected, true);
+  if (modeId === 'inside') visit();
+  if (modeId === 'friends') $('#friends').click();
+  setLoad(100, 'Welcome back to Kakatiya University', 'Campus ready');
+  const loader = $('#loading');
+  if (!loader) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    loader.remove();
+  } else {
+    loader.classList.add('done');
+    setTimeout(() => loader.remove(), 350);
+  }
+}
+boot();
