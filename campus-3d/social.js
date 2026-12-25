@@ -52,7 +52,12 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     gesture = 'stand',
     until = 0,
     local,
-    previousFrame = 0;
+    previousFrame = 0,
+    pingMs = 0,
+    jitterMs = 0,
+    camRange = 4.12,
+    camFov = 65,
+    snapCam = true;
   const online = () => !!self;
   const inWalk = () => document.body.dataset.view === 'walk';
   function say(message) {
@@ -63,9 +68,10 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     notice = setTimeout(() => (n.hidden = true), 3500);
   }
   function send(payload) {
-    if (socket?.readyState !== WebSocket.OPEN) return;
-    if (payload.type === 'audio' && socket.bufferedAmount > 65536) return;
+    if (socket?.readyState !== WebSocket.OPEN) return false;
+    if (payload.type === 'audio' && socket.bufferedAmount > 65536) return false;
     socket.send(JSON.stringify(payload));
+    return true;
   }
   const call = voice(send, say, voiceDisplay);
   function voiceDisplay() {
@@ -157,7 +163,8 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     return nearest(p).name;
   }
   function showRoster() {
-    $('#rosterCount').textContent = others.size + 1 + ' online · Campus';
+    const pingText = pingMs > 0 ? ' · ' + Math.round(pingMs) + ' ms' : '';
+    $('#rosterCount').textContent = others.size + 1 + ' online · Campus' + pingText;
     $('#roster').replaceChildren();
     if (!others.size) $('#roster').textContent = 'You’re first here. Friends will appear as they join.';
     for (const person of others.values()) {
@@ -271,6 +278,9 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     lastSent = '';
     lastPose = null;
     nextSend = 0;
+    pingMs = 0;
+    jitterMs = 0;
+    snapCam = true;
     visibleOthers = false;
     $('#messages').replaceChildren();
     $('#myName').textContent = '';
@@ -302,6 +312,16 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
   }
   function onMessage(msg) {
     switch (msg.type) {
+      case 'pong':
+        if (Number.isFinite(msg.t)) {
+          const rtt = clamp(performance.now() - msg.t, 1, 2000);
+          jitterMs = jitterMs ? jitterMs * 0.72 + Math.abs(rtt - pingMs) * 0.28 : rtt * 0.15;
+          pingMs = pingMs ? pingMs * 0.72 + rtt * 0.28 : rtt;
+          if (!panel.hidden && tab === 'people') {
+            $('#rosterCount').textContent = others.size + 1 + ' online · Campus · ' + Math.round(pingMs) + ' ms';
+          }
+        }
+        break;
       case 'members':
         access.render(msg.users);
         break;
@@ -449,7 +469,8 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     ws.onopen = () => {
       if (socket === ws) {
         send(msg);
-        keepalive = setInterval(() => send({ type: 'ping' }), 20000);
+        send({ type: 'ping', t: performance.now() });
+        keepalive = setInterval(() => send({ type: 'ping', t: performance.now() }), 10000);
       }
       msg.password = '';
     };
@@ -499,6 +520,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
   // Only virtual positions produced by Walk are sent. GPS, Orbit and Fly cameras never produce poses.
   function go(key, spawn, angle) {
     world ??= hangouts(scene, campus, collision);
+    snapCam = true;
     closePanel();
     const room = interiors[key],
       dest = room ? room[1] : key.replace(/Door$/, '');
@@ -671,7 +693,8 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     }
     const oldest = buf[0].t,
       newest = buf[buf.length - 1].t;
-    const target = newest - 90;
+    const delay = clamp(85 + jitterMs * 1.35 + Math.max(0, pingMs - 100) * 0.15, 85, 220);
+    const target = newest - delay;
     let head = (person.playhead ?? target) + dt * 1000;
     const drift = target - head;
     if (Math.abs(drift) > 260) head = target;
@@ -771,36 +794,42 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       (lastPose.jump > 0) !== (p.jump > 0);
     if (urgent || now >= nextSend) {
       const value = JSON.stringify(p);
-      if (value !== lastSent) {
-        send({ type: 'move', ...p });
+      if (value !== lastSent && send({ type: 'move', ...p })) {
         lastSent = value;
         lastPose = p;
-        nextSend = now + 45;
+        nextSend = now + 50;
       }
     }
     nearby(pos, room);
     if (room) room.fan.rotation.y = now * 0.003;
     poseActor(local, p, parent, now, dt, true);
     const seated = gesture === 'sit' || gesture === 'study' || gesture === 'crouch';
-    let fov = camera.aspect < 0.8 ? 81 : 65;
+    const baseFov = camera.aspect < 0.8 ? 81 : 65;
+    let targetFov = baseFov;
     if (!first) {
       const maxRange = room ? 3.18 : 4.12;
-      let range = maxRange;
+      let targetRange = maxRange;
       if (!room)
         for (let d = 0.36; d < maxRange; d += 0.16) {
           if (!collision.clear(pos.x + sin(yaw) * d, pos.z + cos(yaw) * d)) {
-            range = d;
+            targetRange = d;
             break;
           }
         }
       const bound = (n, limit) => (room ? clamp(n, -limit + 0.27, limit - 0.27) : n);
-      const x = bound(pos.x + sin(yaw) * range, room?.w),
-        z = bound(pos.z + cos(yaw) * range, room?.d);
+      if (snapCam) {
+        camRange = targetRange;
+      } else {
+        const pullRate = targetRange < camRange ? 26 : 10;
+        camRange += (targetRange - camRange) * (1 - Math.exp(-dt * pullRate));
+      }
+      const x = bound(pos.x + sin(yaw) * camRange, room?.w),
+        z = bound(pos.z + cos(yaw) * camRange, room?.d);
       const dist = hypot(pos.x - x, pos.z - z);
       const target = groundY + (seated ? 0.87 : 1.16) + jump * 0.63;
-      if (dist > 1.04) {
+      if (dist > 0.82) {
         // Widen the view gently near walls instead of zooming into the student's back.
-        fov = Math.max(fov, Math.min(96, (2 * Math.atan(1.4 / dist) * 180) / PI));
+        targetFov = Math.max(baseFov, Math.min(96, (2 * Math.atan(1.4 / dist) * 180) / PI));
         camera.position.set(
           x,
           clamp(target + dist * (0.32 - pitch), groundY + 0.26, groundY + (room ? 3.46 : 7)),
@@ -809,9 +838,15 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
         camera.lookAt(pos.x - sin(yaw) * 0.36, target, pos.z - cos(yaw) * 0.36);
       } else local.root.visible = false;
     } else local.root.visible = false;
+    if (snapCam) {
+      camFov = targetFov;
+      snapCam = false;
+    } else {
+      camFov += (targetFov - camFov) * (1 - Math.exp(-dt * 14));
+    }
     if (!local.root.visible) camera.position.y += jump - (seated ? 0.4 : 0);
-    if (Math.abs(camera.fov - fov) > 0.05) {
-      camera.fov = fov;
+    if (Math.abs(camera.fov - camFov) > 0.05) {
+      camera.fov = camFov;
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld();
@@ -831,10 +866,15 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       if (v.distanceTo(camera.position) > 43) continue;
       v.project(camera);
       if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && Math.abs(v.z) < 1) {
-        a.tag.hidden = false;
-        a.tag.style.left = (v.x + 1) * 50 + '%';
+        const sx = Math.round(((v.x + 1) * innerWidth) / 2);
         const top = innerWidth <= 780 ? 128 : 94;
-        a.tag.style.top = Math.max(top, ((1 - v.y) * innerHeight) / 2) + 'px';
+        const sy = Math.round(Math.max(top, ((1 - v.y) * innerHeight) / 2));
+        a.tag.hidden = false;
+        if (sx !== a.tagX || sy !== a.tagY) {
+          a.tagX = sx;
+          a.tagY = sy;
+          a.tag.style.transform = 'translate3d(' + sx + 'px,' + sy + 'px,0) translate(-50%,-100%)';
+        }
       }
     }
   }
@@ -860,7 +900,8 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       inWalk() &&
       !document.hidden &&
       !document.querySelector('dialog[open]') &&
-      $('#directory').hidden
+      $('#directory').hidden &&
+      (others.size > 0 || gesture !== 'stand')
     )
       travel.kick();
   }, 500);
@@ -891,6 +932,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       lastSent = '';
       lastPose = null;
       nextSend = 0;
+      snapCam = true;
     },
   };
 }

@@ -65,8 +65,10 @@ body:has(#directory:not([hidden])) #actionsMenu {
   font-weight: 650;
 }
 #nameTags span {
-  position: absolute;
-  transform: translate(-50%, -100%);
+  position: fixed;
+  top: 0;
+  left: 0;
+  will-change: transform;
   padding: 5px 11px;
   font-size: 13px;
   white-space: nowrap;

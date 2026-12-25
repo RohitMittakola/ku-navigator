@@ -326,7 +326,7 @@ sockets.on('connection', (ws, req) => {
     }
     try {
       const msg = JSON.parse(data.toString());
-      if (msg.type === 'ping') return send(ws, { type: 'pong' });
+      if (msg.type === 'ping') return send(ws, Number.isFinite(msg.t) ? { type: 'pong', t: msg.t } : { type: 'pong' });
       if (ws.status === 'new' && ['login', 'request', 'resume'].includes(msg.type)) await login(ws, msg);
       else if (['verified', 'live'].includes(ws.status) && msg.type === 'admin') await admin(ws, msg);
       else if (ws.status === 'verified' && msg.type === 'join') await joinRoom(ws, msg);

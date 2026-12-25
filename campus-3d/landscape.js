@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { local } from './parts.js';
+import { simUniforms } from './surfaces.js';
 const { hypot, sin, cos, atan2, PI } = Math;
 
 // The existing bank road gives a continuous tangent around the northern bend.
@@ -138,18 +139,29 @@ export function landscape(t, boundary, canalPath, nearRoad, clear, grain, collis
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
-  const water = new T.MeshPhongMaterial({ color: '#327674', map: grain, side: T.DoubleSide, shininess: 24 });
+  const water = new T.MeshStandardMaterial({
+    color: '#1f5e60',
+    map: grain,
+    side: T.DoubleSide,
+    roughness: 0.13,
+    metalness: 0.18,
+  });
   water.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
-      float ripple=texture2D(map,vMapUv*vec2(.042,.29)).r;
-      float edge=smoothstep(.98,1.39,abs(vMapUv.x));
+    shader.uniforms.uTime = simUniforms.uTime;
+    shader.fragmentShader =
+      'uniform float uTime;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+      float r1=texture2D(map,vMapUv*vec2(.045,.28)+vec2(uTime*.012,-uTime*.028)).r;
+      float r2=texture2D(map,vMapUv*vec2(.11,.19)+vec2(-uTime*.009,uTime*.021)).r;
+      float ripple=(r1+r2)*.5;
+      float edge=smoothstep(.96,1.39,abs(vMapUv.x));
       float glint=pow(max(0.,1.-abs(dot(normalize(vNormal),normalize(vViewPosition)))),3.);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.37,.54,.6),glint*.84);
-      diffuseColor.rgb*=.83+.37*ripple-.32*edge;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.64,.72),glint*.88);
+      diffuseColor.rgb*=.8+.4*ripple-.36*edge;
     `,
-    );
+      );
   };
   const river = new T.Mesh(geo, water);
   river.receiveShadow = true;
@@ -210,7 +222,12 @@ export function landscape(t, boundary, canalPath, nearRoad, clear, grain, collis
   // A gridded height field spans the scrub and granite ridges. Taper down near
   // each road and building, then sample the same triangles for eye height.
   const heights = [];
-  const granite = new T.MeshLambertMaterial({ map: grain, vertexColors: true });
+  const granite = new T.MeshStandardMaterial({
+    map: grain,
+    vertexColors: true,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
   granite.onBeforeCompile = (shader) => {
     shader.uniforms.rockMap = { value: grain };
     shader.fragmentShader =

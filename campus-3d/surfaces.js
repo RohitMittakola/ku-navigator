@@ -1,5 +1,7 @@
 import * as T from 'three';
 
+export const simUniforms = { uTime: { value: 0 } };
+
 // A leaf cluster is drawn once, then shared by every tree. Cutouts leave real
 // gaps between branches and cast the same silhouette onto the road below.
 export function canopy(rand) {
@@ -29,8 +31,23 @@ export function canopy(rand) {
     alphaTest: 0.49,
     shadowSide: T.DoubleSide,
   });
-  // Use an upward-biased normal to blend together intersecting leaf clusters.
+  // Gentle GPU breeze sway and upward-biased normals to blend intersecting leaf clusters.
   foliage.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = simUniforms.uTime;
+    shader.vertexShader =
+      'uniform float uTime;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+    #include <begin_vertex>
+    #ifdef USE_INSTANCING
+      float phase = instanceMatrix[3].x * 0.17 + instanceMatrix[3].z * 0.13;
+      float sway = (0.5 + position.y) * 0.055;
+      transformed.x += sin(uTime * 1.35 + phase) * sway;
+      transformed.z += cos(uTime * 1.1 + phase * 1.3) * sway * 0.7;
+    #endif
+   `,
+      );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       `
@@ -45,7 +62,7 @@ export function canopy(rand) {
 // Shared world-space noise keeps plaster, bark, stone and glass from stretching
 // with the size or orientation of the individual instanced boxes.
 export function finish(material, grain, rock = false) {
-  material.customProgramCacheKey = () => (rock ? 'granite' : 'render');
+  material.customProgramCacheKey = () => (rock ? 'granite-pbr' : 'render-pbr');
   material.onBeforeCompile = (shader) => {
     shader.uniforms.grain = { value: grain };
     shader.vertexShader =
@@ -53,31 +70,53 @@ export function finish(material, grain, rock = false) {
       shader.vertexShader.replace(
         '#include <project_vertex>',
         `
-   vSite = (modelMatrix * instanceMatrix * vec4(transformed,1.)).xyz;
+   #ifdef USE_INSTANCING
+     vSite = (modelMatrix * instanceMatrix * vec4(transformed,1.)).xyz;
+   #else
+     vSite = (modelMatrix * vec4(transformed,1.)).xyz;
+   #endif
    #include <project_vertex>`,
       );
     shader.fragmentShader =
       'uniform sampler2D grain; varying vec3 vSite;\n' +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
    #include <color_fragment>
    vec2 coord=vec2(vSite.x+.49*vSite.z,vSite.y+.18*vSite.z);
    float grit=texture2D(grain,coord*.27).r-.5;
    float wear=texture2D(grain,coord*.009).r-.5;
    float streak=texture2D(grain,coord*vec2(.036,.003)).r-.5;
    float grade=smoothstep(0.,1.95,vSite.y);
-   diffuseColor.rgb*=mix(.63,1.,grade)*(1.+grit*${rock ? '.48' : '.18'}+wear*${rock ? '.52' : '.096'}+streak*.07);
+   diffuseColor.rgb*=mix(.66,1.,grade)*(1.+grit*${rock ? '.44' : '.16'}+wear*${rock ? '.48' : '.09'}+streak*.065);
    ${rock ? 'diffuseColor.rgb*=.92+.16*sin(vSite.y*3.4+wear*2.+vSite.x*.73+vSite.z*.15);' : ''}
   `,
-      );
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `
+   #include <roughnessmap_fragment>
+   vec2 rCoord=vec2(vSite.x+.49*vSite.z,vSite.y+.18*vSite.z);
+   float rGrit=texture2D(grain,rCoord*.27).r-.5;
+   float rWear=texture2D(grain,rCoord*.009).r-.5;
+   roughnessFactor=clamp(roughnessFactor+rGrit*${rock ? '.16' : '.14'}-rWear*.08,0.42,0.98);
+  `,
+        );
   };
 }
 
 // Reflection colour changes with eye height and angle. A broken tree line
 // transitions into pale sky instead of a solid blue window.
 export function glazing(grain) {
-  const glass = new T.MeshPhongMaterial({ specular: '#6b777d', shininess: 44 });
+  const glass = new T.MeshPhysicalMaterial({
+    color: '#1b2d37',
+    roughness: 0.08,
+    metalness: 0.14,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.06,
+    reflectivity: 0.95,
+  });
   glass.onBeforeCompile = (shader) => {
     shader.uniforms.grain = { value: grain };
     shader.fragmentShader =
@@ -90,8 +129,8 @@ export function glazing(grain) {
     float leaves=texture2D(grain,q).r*.45+texture2D(grain,q*4.).r*.32+texture2D(grain,q*12.).r*.23;
     float line=smoothstep(.1,.148,look.y+.23*(leaves-.5));
     float fresnel=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-    vec3 sky=mix(vec3(.03,.067,.038)*(.4+leaves),vec3(.34,.53,.71),line);
-    outgoingLight=outgoingLight*.79+sky*(.17+.38*fresnel);
+    vec3 sky=mix(vec3(.035,.075,.045)*(.4+leaves),vec3(.38,.58,.78),line);
+    outgoingLight=outgoingLight*.75+sky*(.22+.44*fresnel);
     #include <opaque_fragment>
   `,
       );
@@ -157,25 +196,38 @@ export function asphalt(scene, roads, grain, box) {
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  const mat = new T.MeshLambertMaterial({
+  const mat = new T.MeshStandardMaterial({
     map: grain,
-    color: '#68696a',
+    color: '#5a5c5e',
+    roughness: 0.88,
+    metalness: 0.02,
     polygonOffset: true,
     polygonOffsetFactor: -0.4,
     polygonOffsetUnits: -1,
   });
   mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `
     float edge=abs(vMapUv.x-.5)*2.;
     float wear=texture2D(map,vMapUv*vec2(.23,.12)).r;
     float grain=texture2D(map,vMapUv*vec2(2.6,3.8)).r;
     float tire=2. - smoothstep(.02,.13,abs(edge-.66)) - smoothstep(.02,.12,abs(edge-.26));
-    diffuseColor.rgb*=.74+.51*grain+.22*(wear-.5)-.07*tire;
+    diffuseColor.rgb*=.74+.48*grain+.22*(wear-.5)-.08*tire;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.39,.294,.204),smoothstep(.87,1.03,edge+.065*wear)*.57);
   `,
-    );
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `
+    #include <roughnessmap_fragment>
+    float rEdge=abs(vMapUv.x-.5)*2.;
+    float rGrain=texture2D(map,vMapUv*vec2(2.6,3.8)).r;
+    float rTire=2. - smoothstep(.02,.13,abs(rEdge-.66)) - smoothstep(.02,.12,abs(rEdge-.26));
+    roughnessFactor=clamp(roughnessFactor-.1*rTire+.1*(rGrain-.5),0.56,0.97);
+  `,
+      );
   };
   const mesh = new T.Mesh(geometry, mat);
   mesh.receiveShadow = true;
@@ -185,21 +237,27 @@ export function asphalt(scene, roads, grain, box) {
 export function skyLight(material, grain) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.field = { value: grain };
+    shader.uniforms.uTime = simUniforms.uTime;
     shader.vertexShader =
       'varying vec3 vSky;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSky=position;');
     shader.fragmentShader =
-      'varying vec3 vSky; uniform sampler2D field;\n' +
+      'varying vec3 vSky; uniform sampler2D field; uniform float uTime;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
      #include <color_fragment>
      vec3 dir=normalize(vSky);
-     vec2 c=dir.xz/(.18+max(.0,dir.y))*.009;
-     float cloud=texture2D(field,c).r*.5+texture2D(field,c*2.43).r*.27+texture2D(field,c*5.77).r*.15+texture2D(field,c*13.8).r*.08;
-     float glow=pow(max(.0,dot(dir,normalize(vec3(-.95,1.,.32)))),10.);
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.96,.97,1.),smoothstep(.505,.77,cloud)*.78*smoothstep(.01,.23,dir.y));
-     diffuseColor.rgb+=vec3(.37,.26,.15)*glow;
+     vec2 drift=vec2(uTime*0.00028, uTime*0.00012);
+     vec2 c=dir.xz/(.18+max(.0,dir.y))*.009 + drift;
+     float cloud=texture2D(field,c).r*.5+texture2D(field,c*2.43 - drift*.6).r*.27+texture2D(field,c*5.77).r*.15+texture2D(field,c*13.8).r*.08;
+     float sunDot=max(.0,dot(dir,normalize(vec3(-.96,1.,.46))));
+     float glow=pow(sunDot,12.);
+     float disc=smoothstep(.9975,.9995,sunDot);
+     float cloudMask=smoothstep(.505,.77,cloud)*.78*smoothstep(.01,.23,dir.y);
+     vec3 cloudCol=mix(vec3(.88,.91,.96),vec3(1.,.98,.94),pow(sunDot,2.));
+     diffuseColor.rgb=mix(diffuseColor.rgb,cloudCol,cloudMask);
+     diffuseColor.rgb+=vec3(.34,.25,.14)*glow + vec3(.95,.88,.72)*disc;
    `,
       );
   };

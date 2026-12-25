@@ -227,10 +227,77 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     draw();
   };
   let lastLabel = '',
+    lastBearing = '',
     startPlace = null,
-    origin = new T.Vector3();
+    origin = new T.Vector3(),
+    miniBase = null,
+    drawQueued = 0;
   const atStart = () => startPlace && hypot(pos.x - origin.x, pos.z - origin.z) < 8;
+  function drawPlaceFootprint(ctx, p, fillStyle) {
+    ctx.save();
+    ctx.translate(p.x, p.z);
+    ctx.rotate(-p.a);
+    ctx.fillStyle = fillStyle;
+    ctx.strokeStyle = '#617362';
+    ctx.lineWidth = 0.8;
+    if (p.id === 'women' || p.id === 'engineering') {
+      for (const s of [-1, 1]) ctx.fillRect((s * p.w) / 2 - (s > 0 ? 10.5 : 0), -p.d / 2, 10.5, p.d);
+      ctx.fillRect(-p.w / 2, p.d / 2 - 10.5, p.w, 10.5);
+    } else if (p.id === 'babu') {
+      ctx.fillRect(-36, -6.5, 72, 13);
+      for (const s of [-1, 1]) ctx.fillRect(s * 30 - 5, -24, 10, 18);
+    } else if (p.id === 'engboys' || p.id === 'enggirls') {
+      for (const s of [-1, 1]) ctx.fillRect(s * 23 - 6, -p.d / 2, 12, p.d);
+      if (p.id === 'engboys') ctx.fillRect(-17, -18, 34, 11);
+    } else if (['phule', 'newgirls'].includes(p.id)) {
+      ctx.scale(p.w / 83, p.w / 83);
+      for (let i = 0; i < 4; i++) {
+        ctx.save();
+        ctx.translate(20.9, 20.9);
+        ctx.rotate(PI / 4);
+        ctx.beginPath();
+        ctx.rect(-14.8, -14.8, 29.6, 29.6);
+        ctx.rect(-6.6, -6.6, 13.2, 13.2);
+        ctx.fill('evenodd');
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillRect(-6, 12, 12, 14);
+        ctx.rotate(PI / 2);
+      }
+      ctx.fillRect(-5.5, 25, 11, 9);
+    } else if (p.id === 'canal') {
+      ctx.fillStyle = '#999588';
+      ctx.fillRect(-4.5, -20, 9, 40);
+      ctx.strokeRect(-4.5, -20, 9, 40);
+    } else if (p.id === 'rocks' || p.id === 'garden') {
+      ctx.strokeStyle = '#596d44';
+      ctx.strokeRect(-p.w / 2, -p.d / 2, p.w, p.d);
+    } else if (p.id !== 'ground') {
+      ctx.fillRect(-p.w / 2, -p.d / 2, p.w, p.d);
+      ctx.strokeRect(-p.w / 2, -p.d / 2, p.w, p.d);
+      if (p.id === 'pothana') ctx.fillRect(-24, -33, 12, 27);
+    }
+    if (!['ground', 'garden', 'canal', 'rocks', 'mast', 'statue'].includes(p.id)) {
+      ctx.fillStyle = '#d77b22';
+      ctx.fillRect(-2.4, p.d / 2 - 1.1, 4.8, 2.2);
+    }
+    ctx.restore();
+  }
+  function buildMinimap() {
+    const base = document.createElement('canvas');
+    base.width = base.height = 1024;
+    const ctx = base.getContext('2d');
+    const span = campus.span;
+    ctx.drawImage(campus.ground, 0, 0, 1024, 1024);
+    ctx.save();
+    ctx.scale(1024 / span, 1024 / span);
+    ctx.translate(span / 2, span / 2 + 160);
+    for (const p of places) drawPlaceFootprint(ctx, p, '#fff9df');
+    ctx.restore();
+    return base;
+  }
   function locator() {
+    miniBase ??= buildMinimap();
     const size = mode === 'fly' ? Math.max(230, pos.y * 2.4) : 175;
     const scale = 360 / size;
     mini.save();
@@ -240,58 +307,9 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     mini.scale(scale, scale);
     mini.translate(-pos.x, -pos.z);
     const span = campus.span;
-    mini.drawImage(campus.ground, -span / 2, -span / 2 - 160, span, span);
+    mini.drawImage(miniBase, -span / 2, -span / 2 - 160, span, span);
     const place = atStart() ? startPlace : nearest(pos);
-    for (const p of places) {
-      mini.save();
-      mini.translate(p.x, p.z);
-      mini.rotate(-p.a);
-      mini.fillStyle = p === place ? '#176755' : '#fff9df';
-      mini.strokeStyle = '#617362';
-      mini.lineWidth = 0.8;
-      if (p.id === 'women' || p.id === 'engineering') {
-        for (const s of [-1, 1]) mini.fillRect((s * p.w) / 2 - (s > 0 ? 10.5 : 0), -p.d / 2, 10.5, p.d);
-        mini.fillRect(-p.w / 2, p.d / 2 - 10.5, p.w, 10.5);
-      } else if (p.id === 'babu') {
-        mini.fillRect(-36, -6.5, 72, 13);
-        for (const s of [-1, 1]) mini.fillRect(s * 30 - 5, -24, 10, 18);
-      } else if (p.id === 'engboys' || p.id === 'enggirls') {
-        for (const s of [-1, 1]) mini.fillRect(s * 23 - 6, -p.d / 2, 12, p.d);
-        if (p.id === 'engboys') mini.fillRect(-17, -18, 34, 11);
-      } else if (['phule', 'newgirls'].includes(p.id)) {
-        mini.scale(p.w / 83, p.w / 83);
-        for (let i = 0; i < 4; i++) {
-          mini.save();
-          mini.translate(20.9, 20.9);
-          mini.rotate(PI / 4);
-          mini.beginPath();
-          mini.rect(-14.8, -14.8, 29.6, 29.6);
-          mini.rect(-6.6, -6.6, 13.2, 13.2);
-          mini.fill('evenodd');
-          mini.stroke();
-          mini.restore();
-          mini.fillRect(-6, 12, 12, 14);
-          mini.rotate(PI / 2);
-        }
-        mini.fillRect(-5.5, 25, 11, 9);
-      } else if (p.id === 'canal') {
-        mini.fillStyle = '#999588';
-        mini.fillRect(-4.5, -20, 9, 40);
-        mini.strokeRect(-4.5, -20, 9, 40);
-      } else if (p.id === 'rocks' || p.id === 'garden') {
-        mini.strokeStyle = '#596d44';
-        mini.strokeRect(-p.w / 2, -p.d / 2, p.w, p.d);
-      } else if (p.id !== 'ground') {
-        mini.fillRect(-p.w / 2, -p.d / 2, p.w, p.d);
-        mini.strokeRect(-p.w / 2, -p.d / 2, p.w, p.d);
-        if (p.id === 'pothana') mini.fillRect(-24, -33, 12, 27);
-      }
-      if (!['ground', 'garden', 'canal', 'rocks', 'mast', 'statue'].includes(p.id)) {
-        mini.fillStyle = '#d77b22';
-        mini.fillRect(-2.4, p.d / 2 - 1.1, 4.8, 2.2);
-      }
-      mini.restore();
-    }
+    drawPlaceFootprint(mini, place, '#176755');
     if (target) {
       const angle = directionAngle();
       const meters = Math.round(hypot(target.x - pos.x, target.z - pos.z));
@@ -342,8 +360,12 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     mini.fill();
     mini.restore();
     const degrees = ((Math.round((-yaw * 180) / PI) % 360) + 360) % 360;
-    $('#bearing').textContent =
+    const bearingText =
       ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(degrees / 45) % 8] + ' · ' + degrees + '°';
+    if (bearingText !== lastBearing) {
+      $('#bearing').textContent = bearingText;
+      lastBearing = bearingText;
+    }
     const label =
       mode === 'fly'
         ? Math.round(pos.y) + ' m high'
@@ -373,9 +395,17 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     camera.updateProjectionMatrix();
     draw();
   }
+  function scheduleDraw() {
+    if (drawQueued || !mode) return;
+    drawQueued = requestAnimationFrame(() => {
+      drawQueued = 0;
+      if (!frame) draw();
+    });
+  }
   function stop() {
     cancelAnimationFrame(frame);
-    frame = previous = 0;
+    cancelAnimationFrame(drawQueued);
+    frame = drawQueued = previous = 0;
     if (goal.visible) {
       cancelGoal();
       draw();
@@ -660,7 +690,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       }
       drag.x = e.clientX;
       drag.y = e.clientY;
-      draw();
+      scheduleDraw();
     });
     surface.addEventListener('pointerup', (e) => {
       if (

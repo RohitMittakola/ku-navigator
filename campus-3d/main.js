@@ -1,7 +1,7 @@
 import { community } from './social.js';
 import { makeGps } from './gps.js';
 import { viewpoints } from './interiors.js';
-import { skyLight } from './surfaces.js';
+import { skyLight, simUniforms } from './surfaces.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeCollision, makeTravel, nearest } from './travel.js';
@@ -257,7 +257,7 @@ const canvas = document.createElement('canvas'),
 const camera = new T.PerspectiveCamera(39, 1, 1, 12000);
 let renderer;
 try {
-  renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
 } catch (err) {
   document.body.replaceChildren($('#map'));
   $('#labels').remove();
@@ -265,22 +265,45 @@ try {
     'This browser could not start WebGL 2.<br><a href="../">Return to KU Navigator for the 2D map</a>';
   throw err;
 }
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 $('#map').prepend(canvas);
 scene.background = new T.Color('#dce8d7');
 scene.fog = new T.FogExp2('#e2eddc', 0.0018);
-scene.add(new T.HemisphereLight('#edf3ff', '#dfd0b3', 1.42));
-const bounce = new T.DirectionalLight('#e0efff', 0.92);
+{
+  const envCanvas = document.createElement('canvas');
+  envCanvas.width = 64;
+  envCanvas.height = 32;
+  const ectx = envCanvas.getContext('2d');
+  const grad = ectx.createLinearGradient(0, 0, 0, 32);
+  grad.addColorStop(0, '#4d8ec8');
+  grad.addColorStop(0.46, '#c7dfed');
+  grad.addColorStop(0.52, '#b8b797');
+  grad.addColorStop(1, '#585c42');
+  ectx.fillStyle = grad;
+  ectx.fillRect(0, 0, 64, 32);
+  const envTex = new T.CanvasTexture(envCanvas);
+  envTex.mapping = T.EquirectangularReflectionMapping;
+  envTex.colorSpace = T.SRGBColorSpace;
+  const pmrem = new T.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(envTex).texture;
+  scene.environmentIntensity = 0.42;
+  envTex.dispose();
+  pmrem.dispose();
+}
+scene.add(new T.HemisphereLight('#e5f0ff', '#cbb48e', 1.15));
+const bounce = new T.DirectionalLight('#cfe4ff', 0.65);
 bounce.position.set(0.55, 0.55, -1);
 scene.add(bounce);
-const sun = new T.DirectionalLight('#fff2dd', 2.46);
+const sun = new T.DirectionalLight('#fff0d6', 2.65);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.00018;
 sun.shadow.normalBias = 0.12;
-sun.shadow.radius = 2;
+sun.shadow.radius = 2.4;
 scene.add(sun, sun.target);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFShadowMap;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 const controls = new OrbitControls(camera, canvas);
 controls.mouseButtons = { LEFT: T.MOUSE.PAN, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.ROTATE };
@@ -297,7 +320,8 @@ const rad = Math.PI / 180,
 let animation = 0,
   ready = false,
   shadowCenter = new T.Vector3(Infinity, 0, Infinity),
-  lastSize = 0;
+  lastSize = 0,
+  lastInterior = null;
 const small = () => innerWidth <= 770;
 function limitPan() {
   const target = controls.target;
@@ -307,7 +331,7 @@ function limitPan() {
   camera.position.add(vec.subVectors(target, vec));
 }
 function resize() {
-  renderer.setPixelRatio(Math.min(1.8, devicePixelRatio));
+  renderer.setPixelRatio(Math.min(small() ? 1.5 : 1.75, devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -373,15 +397,24 @@ function draw() {
   if (!solo) projectPins();
 }
 function paint(active, yaw, center = active.position, d = 75, interior) {
+  simUniforms.uTime.value = performance.now() * 0.001;
   if (interior) {
-    renderer.shadowMap.needsUpdate = true;
+    if (lastInterior !== interior) {
+      lastInterior = interior;
+      renderer.shadowMap.needsUpdate = true;
+    }
     renderer.render(interior, active);
     return;
   }
+  if (lastInterior) {
+    lastInterior = null;
+    renderer.shadowMap.needsUpdate = true;
+  }
   const size = Math.min(990, Math.max(85, d * 0.78));
   scene.fog.density = 0.34 / Math.max(135, d);
-  if (shadowCenter.distanceTo(center) > size * 0.21 || Math.abs(size - lastSize) > size * 0.24) {
-    shadowCenter.copy(center);
+  if (shadowCenter.distanceTo(center) > size * 0.28 || Math.abs(size - lastSize) > size * 0.24) {
+    const step = (2 * size) / 2048;
+    shadowCenter.set(Math.round(center.x / step) * step, 0, Math.round(center.z / step) * step);
     lastSize = size;
     sun.target.position.copy(shadowCenter);
     sun.position.copy(shadowCenter).addScaledVector(vec.set(-0.96, 1, 0.46), size * 1.5);

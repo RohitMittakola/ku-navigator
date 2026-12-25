@@ -24,7 +24,7 @@ export function makeCampus(scene, collision) {
   let seed = 584;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const choose = (list) => list[Math.floor(rand() * list.length)];
-  const material = new T.MeshLambertMaterial({ flatShading: true });
+  const material = new T.MeshStandardMaterial({ roughness: 0.87, metalness: 0.03 });
   const archProfile = new T.Shape();
   archProfile.absellipse(0, 0, 0.5, 1, 0, Math.PI, false, 0);
   archProfile.closePath();
@@ -605,7 +605,7 @@ export function makeCampus(scene, collision) {
     g.rotateX(-pi / 2);
     const mass = new T.Mesh(
       g,
-      new T.MeshLambertMaterial({ color: choose(['#e4c99d', '#eee1bc', '#d8c4ac']) }),
+      new T.MeshStandardMaterial({ color: choose(['#e4c99d', '#eee1bc', '#d8c4ac']), roughness: 0.88, metalness: 0.02 }),
     );
     mass.castShadow = mass.receiveShadow = true;
     const number = outlines.length + 1;
@@ -742,7 +742,7 @@ export function makeCampus(scene, collision) {
   tex.colorSpace = T.SRGBColorSpace;
   tex.anisotropy = 8;
   // Preserve fine pavement and gravel detail when viewed at eye level.
-  const groundMaterial = new T.MeshLambertMaterial({ map: tex });
+  const groundMaterial = new T.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0.0 });
 
   groundMaterial.onBeforeCompile = (shader) => {
     shader.uniforms.fineGrain = { value: grainMap };
@@ -755,8 +755,8 @@ export function makeCampus(scene, collision) {
   };
   const glass = glazing(grainMap),
     foliage = canopy(rand),
-    rockMat = new T.MeshLambertMaterial(),
-    smoothMat = new T.MeshPhongMaterial({ shininess: 32, specular: '#655544' });
+    rockMat = new T.MeshStandardMaterial({ roughness: 0.93, metalness: 0.02 }),
+    smoothMat = new T.MeshStandardMaterial({ roughness: 0.4, metalness: 0.08 });
   finish(material, grainMap);
   finish(rockMat, grainMap, true);
   asphalt(scene, roads, grainMap, box);
@@ -767,7 +767,7 @@ export function makeCampus(scene, collision) {
   scene.add(land);
   const horizon = new T.Mesh(
     new T.PlaneGeometry(40000, 40000),
-    new T.MeshLambertMaterial({ color: '#d6d4b7' }),
+    new T.MeshStandardMaterial({ color: '#d6d4b7', roughness: 0.98, metalness: 0.0 }),
   );
   horizon.rotation.x = -pi / 2;
   horizon.position.y = -2;
