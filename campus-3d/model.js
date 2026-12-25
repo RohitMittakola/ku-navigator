@@ -108,13 +108,17 @@ export function makeCampus(scene, collision) {
     canvas.width = 1024;
     canvas.height = Math.max(64, Math.round((1024 * h) / w));
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 1024, canvas.height);
-    ctx.fillStyle = ink;
-    ctx.font = 'bold ' + Math.round(canvas.height * 0.67) + 'px Arial';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 512, canvas.height * 0.53, 967);
+    if (typeof text === 'function') {
+      text(ctx, 1024, canvas.height);
+    } else {
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 1024, canvas.height);
+      ctx.fillStyle = ink;
+      ctx.font = 'bold ' + Math.round(canvas.height * 0.67) + 'px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 512, canvas.height * 0.53, 967);
+    }
     const map = new T.CanvasTexture(canvas);
     map.colorSpace = T.SRGBColorSpace;
     map.anisotropy = 4;
@@ -298,6 +302,10 @@ export function makeCampus(scene, collision) {
       [177, -114],
       [198, -112],
       [204, -108],
+    ],
+    [
+      [183.7, -85.2],
+      [196.8, -82],
     ],
     [
       [-335, 204],
@@ -563,8 +571,8 @@ export function makeCampus(scene, collision) {
     if (id === 'engineering') reserve(910, -865, 100, 50, 0);
     if (id === 'pothana') reserve(x - 14, z - 23, 20, 31, a);
     if (id === 'mess') {
-      // Reserve Common Mess annexes, north courtyard shed and south compound apron.
-      reserve(x + 6 * sin(a) - 2 * cos(a), z + 6 * cos(a) + 2 * sin(a), 36, 78, a);
+      // Reserve Common Mess annexes, East gate courtyard, handwash shed and north shed.
+      reserve(x + 8.5 * sin(a) - 3.75 * cos(a), z + 8.5 * cos(a) + 3.75 * sin(a), 37, 78, a);
     }
     reserve(x + (sin(a) * extra) / 2, z + (cos(a) * extra) / 2, w + 6, d + extra + 6, a);
     frame(x, z, a);

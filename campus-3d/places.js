@@ -138,7 +138,7 @@ const rows = [
     46.4,
     7.5,
     null,
-    'The university hostel dining hall is south of Informatics. Its pitched dark-metal gable roof, pale olive L-veranda, northwest and east side sheds, south porch, angled rear compound wall and north courtyard shelter match the satellite footprint and Maps reference.',
+    'The university hostel dining hall is south of Informatics. Its East entrance gate, blue token booth, handwash shed, steel plates table, tea corner, kitchen serving window, Rani Rudrama Devi poster, Ph.D. partition and Dr. B.R. Ambedkar portrait follow the campus walkthrough video and satellite footprint.',
     'university hostels canteen dining food lunch',
   ],
   [

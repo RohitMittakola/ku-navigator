@@ -11,7 +11,7 @@ const interiors = {
   auditorium: [0, 8.2, 0, -0.081],
   babu: [-16, -5.32, -PI / 2, -0.06],
   phule: [1.1, 7.35, 0.34, 0.105],
-  mess: [-1, 20.4, -0.04, 0.08],
+  mess: [-4.5, 4.2, 0.25, 0.06],
 };
 export const viewpoints = {
   auditorium: [
@@ -29,7 +29,8 @@ export const viewpoints = {
   ],
   mess: [
     ['Dining hall', ...interiors.mess],
-    ['Door', -5.6, 31.4, 0, 0.014],
+    ['Kitchen & Serving', -4.2, 14.8, -2.05, 0.05],
+    ['Main gate & courtyard', -16.8, 2.2, -PI / 2, 0.05],
   ],
 };
 const indoors = places.filter((p) => interiors[p.id] || p.id === 'canal');
@@ -54,7 +55,10 @@ export function floorHeight(x, z, terrain) {
       if ((v >= -6.56 && v <= 6.58) || (v > 6.58 && v <= 9 && u < 6.31)) return 0.93;
       if (v < -6.56 && v > -24 && u > 23.4) return 0.93;
     }
-    if (p.id === 'mess' && u < 12.9 && abs(v) < 28.4) return 0.13;
+    if (p.id === 'mess') {
+      const eu = X * cos(p.a) - Z * sin(p.a);
+      if (abs(v) < 28.4 && eu > -19.2 && eu < 12.9) return 0.13;
+    }
     if (p.id === 'canal' && u < 4.6 && abs(v) < 20) return 0.165;
   }
   return terrain(x, z);
