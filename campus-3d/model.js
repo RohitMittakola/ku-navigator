@@ -141,7 +141,7 @@ export function makeCampus(scene, collision) {
   const c = ground.getContext('2d', { alpha: false, willReadFrequently: true });
   c.scale(ground.width / span, ground.height / span);
   c.translate(span / 2, span / 2 + 160);
-  c.fillStyle = '#d6d4b7';
+  c.fillStyle = '#c8bf9f';
   c.fillRect(-1400, -1600, 2800, 3000);
   function path(p) {
     c.beginPath();
@@ -166,7 +166,7 @@ export function makeCampus(scene, collision) {
   }
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  fill(plan.boundary, '#95a465');
+  fill(plan.boundary, '#7e8f53');
   disc(821, -125, 103, 102, '#b4aa75');
   disc(821, -125, 84, 90, '#919c5c');
   fill(
@@ -424,11 +424,11 @@ export function makeCampus(scene, collision) {
           ['#b8687e', '#cc7c90', '#dc96a8'],
         ])
       : choose([
-          ['#32614b', '#3b7346', '#5a9148'],
-          ['#467839', '#67943d', '#86a949'],
-          ['#4d6d31', '#688439', '#819d44'],
-          ['#315b40', '#48764a', '#5d874a'],
-          ['#547b3a', '#77983f', '#95ad49'],
+          ['#2b5438', '#34663c', '#4e8040'],
+          ['#3a6632', '#558038', '#709442'],
+          ['#42602c', '#587233', '#6f8a3d'],
+          ['#2a5036', '#3d6840', '#507a42'],
+          ['#476c34', '#63843a', '#7e9943'],
         ]);
     const turn = rand() * 6;
     if (h > 7.25) {
@@ -709,7 +709,7 @@ export function makeCampus(scene, collision) {
         if (
           w > 4 &&
           Math.hypot(poleX - 815, poleZ + 691) > 42 &&
-          Math.hypot(poleX - 114, poleZ + 547) > 7 &&
+          Math.hypot(poleX - 112, poleZ + 549) > 16 &&
           Math.hypot(poleX - 469, poleZ - 479) > 28 &&
           Math.hypot(poleX + 738, poleZ + 44) > 28 &&
           Math.hypot(X + 300, Z + 333) > 40 &&

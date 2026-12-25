@@ -285,16 +285,20 @@ export function residence(p, t) {
     box(s * 2.46, 1.56, front + 1.44, 0.68, 0.85, 0.09, '#eee6cf');
   }
   const z = front + 5.5;
-  box(0, 3.68, z - 2.43, 12, 0.51, 5.87, wall);
+  box(0, 3.68, z - 2.43, 12, 0.56, 5.87, long ? '#b35c44' : wall);
+  if (long) {
+    box(0, 11.45, front + 0.15, 7.6, 1.15, 0.48, wall);
+    cyl(0, 12.15, front + 0.18, 2.4, 0.42, 2.4, '#b35c44', 0, 0, PI / 2);
+  }
   for (const s of [-1, 1]) box(s * 5.5, 1.84, z - 0.28, 0.5, 3.68, 0.52, accent);
   sign(
     ladies ? 'PADMAKSHI LADIES HOSTEL' : long ? 'VIVEKANANDA SCHOLARS HOSTEL' : 'POTHANA HOSTEL',
-    3.76,
+    long ? 3.68 : 3.76,
     z + 0.54,
     12,
-    0.91,
-    ladies ? '#8ebcd6' : '#f8f4eb',
-    '#173552',
+    long ? 0.62 : 0.91,
+    ladies ? '#8ebcd6' : long ? '#b35c44' : '#f8f4eb',
+    long ? '#fff8e8' : '#173552',
   );
   c.fillStyle = '#ceb895';
   c.fillRect(-13, front, 26, 13);

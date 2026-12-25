@@ -1,7 +1,7 @@
 const { sin, cos, PI } = Math;
-const grey = '#62686b',
-  dark = '#43494c',
-  rim = '#888a85';
+const grey = '#555b5e',
+  dark = '#373c3f',
+  rim = '#7b7f7c';
 export function secondGate({ put, box, cyl, palm, sign, c }) {
   c.fillStyle = '#8b8982';
   c.fillRect(-5, -16, 10, 30);
@@ -70,6 +70,8 @@ export function secondGate({ put, box, cyl, palm, sign, c }) {
   for (const h of [9.36, 9.58, 10.54]) box(0, h, 0, 10.76, 0.15, 1.84, h === 10.54 ? grey : rim);
   for (const x of [-14.3, 14.3]) {
     box(x, 2.32, 0, 6.05, 1.19, 0.61, '#263552');
+    box(x * 0.92, 1.45, -2.5, 3.6, 2.9, 2.4, '#e5dec8');
+    box(x * 0.92, 2.95, -2.5, 3.9, 0.24, 2.7, '#224f86');
   }
   for (const x of [-14.3, 14.3]) sign('KAKATIYA UNIVERSITY', 2.35, 0.39, 5.75, 0.95, '#1d3150', '#faf6e2', x);
 }

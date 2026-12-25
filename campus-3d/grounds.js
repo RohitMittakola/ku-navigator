@@ -1,18 +1,18 @@
 import { local } from './parts.js';
 const { sin, cos, PI } = Math;
-const stone = '#353337',
+const stone = '#1d1f23',
   gold = '#f4bd42',
   bronze = '#ae6b21',
   highlight = '#ffde73';
 
 export function monument({ box, sign, put, cyl, disc }) {
-  disc(0, 0, 6, 5, '#749443');
-  box(0, 0.15, 0, 5.5, 0.3, 3.63, '#908576');
-  box(0, 0.38, 0, 4.85, 0.27, 3.17, '#5d5552');
+  disc(0, 0, 6, 5, '#5e8239');
+  box(0, 0.15, 0, 5.5, 0.3, 3.63, '#6e6a65');
+  box(0, 0.38, 0, 4.85, 0.27, 3.17, '#34363a');
   box(0, 1.3, 0, 4.38, 1.72, 2.63, stone);
-  box(0, 2.19, 0, 4.68, 0.2, 2.95, '#24262a');
-  box(0, 2.34, 0, 4.31, 0.14, 2.58, '#514540');
-  sign('RANI RUDRAMADEVI', 1.34, 1.329, 3.17, 0.63, '#302627', highlight);
+  box(0, 2.19, 0, 4.68, 0.2, 2.95, '#15171a');
+  box(0, 2.34, 0, 4.31, 0.14, 2.58, '#2d2f33');
+  sign('RANI RUDRAMADEVI', 1.34, 1.329, 3.17, 0.63, '#1a1b1e', highlight);
   for (const y of [0.6, 2.03]) box(0, y, 0, 4.4, 0.06, 2.66, '#967340');
   function oval(x, y, z, w, h, d, a = 0, color = gold) {
     put('smooth', -x, y + 2.4, z, w, h, d, color, 0, -a);

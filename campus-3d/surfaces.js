@@ -67,21 +67,21 @@ export function canopy(rand) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 384;
   const c = canvas.getContext('2d');
-  for (let n = 0; n < 118; n++) {
+  for (let n = 0; n < 126; n++) {
     const a = rand() * Math.PI * 2,
       radFrac = Math.sqrt(rand()),
       r = 148 * radFrac,
       x = 192 + Math.cos(a) * r,
       y = 192 + Math.sin(a) * r;
-    const coreAo = 0.56 + 0.44 * radFrac;
-    const tone = (0.9 - y / 620 + rand() * 0.22) * coreAo;
-    for (let i = 0; i < 96; i++) {
+    const coreAo = 0.48 + 0.52 * radFrac;
+    const tone = (0.94 - y / 560 + rand() * 0.2) * coreAo;
+    for (let i = 0; i < 84; i++) {
       const b = rand() * 6.28,
-        l = Math.sqrt(rand()) * (20 + rand() * 28),
-        v = Math.min(255, Math.round(tone * (128 + rand() * 127)));
+        l = Math.sqrt(rand()) * (20 + rand() * 26),
+        v = Math.min(255, Math.round(tone * (120 + rand() * 135)));
       c.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
       c.beginPath();
-      c.ellipse(x + l * Math.sin(b), y + l * Math.cos(b), 2.2 + rand() * 4.8, 1.1 + rand() * 2.8, b, 0, 6.29);
+      c.ellipse(x + l * Math.sin(b), y + l * Math.cos(b), 1.8 + rand() * 3.8, 4.2 + rand() * 5.2, b, 0, 6.29);
       c.fill();
     }
   }
@@ -93,15 +93,16 @@ export function canopy(rand) {
     alphaTest: 0.48,
     shadowSide: T.DoubleSide,
   });
-  // Gentle GPU breeze sway, volumetric canopy normals, and warm sun backlighting.
+  // Gentle GPU breeze sway, volumetric vertical canopy AO, and warm sun backlighting.
   foliage.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = simUniforms.uTime;
     shader.vertexShader =
-      'uniform float uTime;\n' +
+      'uniform float uTime; varying float vLeafHeight;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
     #include <begin_vertex>
+    vLeafHeight = clamp(position.y + 0.5, 0.0, 1.0);
     #ifdef USE_INSTANCING
       float phase = instanceMatrix[3].x * 0.17 + instanceMatrix[3].z * 0.13;
       float sway = (0.5 + position.y) * 0.05;
@@ -110,7 +111,14 @@ export function canopy(rand) {
     #endif
    `,
       );
-    shader.fragmentShader = shader.fragmentShader
+    shader.fragmentShader = 'varying float vLeafHeight;\n' + shader.fragmentShader
+      .replace(
+        '#include <color_fragment>',
+        `
+    #include <color_fragment>
+    diffuseColor.rgb *= mix(0.62, 1.10, vLeafHeight);
+   `,
+      )
       .replace(
         '#include <normal_fragment_begin>',
         `
@@ -123,7 +131,7 @@ export function canopy(rand) {
         `
     vec3 sunV = normalize(mat3(viewMatrix) * vec3(-0.96, 1.0, 0.46));
     float sss = pow(max(0.0, dot(normalize(-vViewPosition), -sunV)), 3.0);
-    outgoingLight += diffuseColor.rgb * vec3(0.42, 0.48, 0.16) * sss;
+    outgoingLight += diffuseColor.rgb * vec3(0.36, 0.44, 0.14) * sss;
     #include <opaque_fragment>
    `,
       );
@@ -161,9 +169,9 @@ export function finish(material, noiseTex, rock = false) {
    vec3 nA=texture2D(grain,coord*${rock ? '.16' : '.21'}).rgb-.5;
    vec3 nB=texture2D(grain,coord*${rock ? '.035' : '.022'}).rgb-.5;
    float streak=texture2D(grain,coord*vec2(.045,.006)).r-.5;
-   float grade=smoothstep(0.,2.1,vSite.y);
+   float grade=smoothstep(0.,1.7,vSite.y);
    float roofMask=smoothstep(0.68,0.95,vWorldN.y);
-   diffuseColor.rgb*=mix(.74,1.,grade)*(1.+nA.r*${rock ? '.26' : '.09'}+nB.r*${rock ? '.32' : '.085'}+streak*.055);
+   diffuseColor.rgb*=mix(.66,1.,grade)*(1.+nA.r*${rock ? '.26' : '.095'}+nB.r*${rock ? '.32' : '.09'}+streak*.06);
    ${
      rock
        ? 'float fissure=smoothstep(0.18,0.48,abs(nA.g)); diffuseColor.rgb*=0.72+0.34*fissure; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.38,0.43,0.22),smoothstep(0.55,0.9,vWorldN.y)*smoothstep(0.05,0.35,nB.r)*0.34);'
@@ -302,7 +310,7 @@ export function asphalt(scene, roads, noiseTex, box) {
   geometry.computeVertexNormals();
   const mat = new T.MeshStandardMaterial({
     map: noiseTex,
-    color: '#535659',
+    color: '#5f6266',
     roughness: 0.87,
     metalness: 0.02,
     polygonOffset: true,
@@ -318,8 +326,8 @@ export function asphalt(scene, roads, noiseTex, box) {
     float wear=texture2D(map,vMapUv*vec2(.18,.08)).r;
     float agg=texture2D(map,vMapUv*vec2(3.2,4.5)).b;
     float tire=2. - smoothstep(.02,.13,abs(edge-.66)) - smoothstep(.02,.12,abs(edge-.26));
-    diffuseColor.rgb*=.82+.24*agg+.18*(wear-.5)-.1*tire;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.41,.32,.23),smoothstep(.86,1.03,edge+.06*wear)*.64);
+    diffuseColor.rgb*=.82+.24*agg+.18*(wear-.5)-.12*tire;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.38,.27),smoothstep(.86,1.03,edge+.06*wear)*.68);
   `,
       )
       .replace(

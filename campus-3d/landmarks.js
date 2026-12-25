@@ -55,7 +55,7 @@ export function landmark(p, tools) {
     for (const y of [0.25, height - 0.22]) cyl(x, y, z, r * 1.36, 0.44, r * 1.36, color);
   }
   function screen(x, y, z, width, height, color) {
-    box(x, y, z, width, height, 0.28, '#897557');
+    box(x, y, z, width, height, 0.28, '#1c1e22');
     for (let j = -width / 2; j <= width / 2; j += 0.55) box(x + j, y, z + 0.2, 0.22, height, 0.25, color);
     for (let j = -height / 2; j <= height / 2; j += 0.49) box(x, y + j, z + 0.2, width, 0.2, 0.23, color);
   }
@@ -75,8 +75,11 @@ export function landmark(p, tools) {
     }
   }
   function garden(length) {
-    paving(0, front + length / 2, w + 3, length + 1, '#628540');
-    paving(0, front + length / 2, 10, length, '#d9c5a6');
+    paving(0, front + length / 2, w + 3, length + 1, '#547836');
+    paving(0, front + length / 2, 10, length, '#c8beb0');
+    for (let i = -2; i <= 1; i++)
+      for (let j = 0; j < Math.floor(length / 2); j++)
+        if ((i + j) % 2 === 0) paving(i * 2.3 + 1.15, front + 2 + j * 2, 2.25, 1.95, '#b66e56');
     for (const s of [-1, 1]) {
       for (let j = 0; j < length - 6; j += 8) palm(s * 8, front + 5 + j, 0.98);
       shrub(s * 5.5, front + length / 2 + 1, 1, length - 3);
@@ -138,8 +141,8 @@ export function landmark(p, tools) {
   if (id === 'gate2') return secondGate(tools);
   if (id === 'buddha') return buddha(tools);
   if (id === 'gate1') {
-    const stone = '#41444e',
-      edge = '#686a74';
+    const stone = '#383b44',
+      edge = '#5c5f68';
     paving(0, 0, 15, 26, '#8e8a7f');
     for (const s of [-1, 1]) {
       for (const x of [s * 6.1, s * 8.55]) {
@@ -148,17 +151,22 @@ export function landmark(p, tools) {
         for (let j = 0; j < 5; j++) box(x, 10.5 + j * 0.43, 0, 2.7 - j * 0.28, 0.35, 2.85 - j * 0.28, stone);
       }
       for (let j = 0; j < 4; j++) box(s * (10 + j * 0.6), 9 + j * 0.48, 0, 1.3, 0.53, 1.5, stone);
-      // Carved stone peacocks crowning both outer wings of the Kakatiya torana.
+      // Carved stone peacocks and white globe lamps on flanking stone piers.
       put('smooth', s * 11.7, 10.65, 0, 1.15, 0.78, 0.72, edge, 0, -s * 0.2);
       put('smooth', s * 11.2, 11.45, 0, 0.38, 0.92, 0.42, edge, 0, s * 0.22);
       put('smooth', s * 11.0, 11.95, 0, 0.42, 0.38, 0.38, edge);
       put('cone', s * 10.72, 11.88, 0, 0.2, 0.34, 0.18, stone, 0, s * 1.4);
       put('smooth', s * 12.45, 11.2, 0, 0.55, 1.35, 0.85, stone, 0, -s * 0.45);
       box(s * 16, 1.1, 0, 13, 2.2, 0.8, edge);
-      for (let j = 0; j < 14; j++) box(s * (10 + j * 0.94), 3, 0, 0.13, 2.2, 0.13, '#d7d5cc');
-      box(s * 16, 4, 0, 13, 0.14, 0.19, '#d7d5cc');
+      box(s * 10.3, 1.35, 0.25, 0.68, 2.7, 0.68, stone);
+      put('smooth', s * 10.3, 2.95, 0.25, 0.56, 0.56, 0.56, '#f6f2e2');
+      for (let j = 0; j < 14; j++) box(s * (10 + j * 0.94), 3, 0, 0.13, 2.2, 0.13, '#23262b');
+      box(s * 16, 4, 0, 13, 0.14, 0.19, '#ede9de');
+      box(s * 16, 2.35, 0, 13, 0.1, 0.16, '#ede9de');
       palm(s * 12, -4);
     }
+    box(-11.8, 1.5, -2.1, 3.2, 3, 2.5, '#eae2ce');
+    box(-11.8, 3.1, -2.1, 3.6, 0.22, 2.9, '#39557a');
     for (let j = 0; j < 4; j++)
       box(0, 8.1 + j * 0.81, 0, j < 2 ? 23 : 12, 0.65, 2 + j * 0.17, j % 2 ? edge : stone);
     for (let i = -5; i <= 5; i++) {
@@ -166,8 +174,8 @@ export function landmark(p, tools) {
       cyl(i, 11.34, 0, 0.54, 1.35, 0.52, stone);
     }
     box(0, 12, 0, 11, 0.47, 1.1, stone);
-    sign('KAKATIYA UNIVERSITY', 5.85, 1.38, 9.4, 1.45, '#1f447e', '#ffffff', 14.8);
-    sign('WARANGAL - 506 009', 4.86, 1.38, 9.4, 0.66, '#1f447e', '#f5e8c2', 14.8);
+    sign('KAKATIYA UNIVERSITY', 5.85, 1.38, 9.4, 1.45, '#1b417b', '#ffffff', 14.8);
+    sign('WARANGAL - 506 009', 4.86, 1.38, 9.4, 0.66, '#1b417b', '#f5e8c2', 14.8);
     for (const x of [10.6, 19.0]) box(x, 2.68, 1.15, 0.24, 5.35, 0.24, stone);
     return;
   }
@@ -210,8 +218,10 @@ export function landmark(p, tools) {
 
     slab(14.05, w - 5, d - 12, '#ddcda8', 0.55, -6);
     for (let j = -17; j <= 17; j += 2) box(j, 14.43, -6, 0.27, 0.3, d - 13, cream);
-    box(0, 10.3, front - 1.4, 29, 12.2, 0.5, '#2e5284');
-    box(0, 7.5, front - 0.7, 13.5, 6.0, 1, '#35343a');
+    box(0, 10.3, front - 1.4, 29, 12.2, 0.5, '#24477a');
+    box(0, 7.5, front - 0.7, 13.5, 6.0, 1, '#1d1e22');
+    for (const y of [3.5, 6.8]) box(-23.2, y, front - 12, 1.4, 0.35, 7.5, '#e8b93c');
+    box(-23.5, 5.1, front - 8.5, 1.2, 3.2, 1.2, '#e8b93c');
     for (const s of [-1, 1]) {
       for (let j = 0; j < 5; j++) {
         const x = s * (7.9 + j * 1.7);
@@ -234,7 +244,7 @@ export function landmark(p, tools) {
 
     paving(0, front + 8, w + 2, 6, '#d9c39c');
     for (let i = 0; i < 5; i++) box(0, 0.055, front + 6.85 + i * 0.9, w, 0.08, 0.08, '#b29677');
-    paving(0, front + 24, w + 6, 26, '#5a8239');
+    paving(0, front + 24, w + 6, 26, '#4d7330');
     for (const s of [-1, 1]) {
       shrub(s * 15, front + 2, 11, 1.2);
       box(s * 17, 0.14, front + 37, 22, 0.28, 0.45, '#b6ac99');
@@ -294,15 +304,15 @@ export function landmark(p, tools) {
       id === 'library' ? 1.4 : 0.53,
     );
   }
-  box(0, 2.48, front + 0.2, 7.7, 4.6, 0.55, dark);
-  for (const i of [-1, 0, 1]) box(i * 2.2, 2.5, front + 0.55, 0.12, 4.5, 0.15, '#bcaf99');
+  box(0, 2.48, front + 0.16, 7.7, 4.6, 0.48, '#171b1f');
+  for (const i of [-1, 0, 1]) box(i * 2.2, 2.5, front + 0.46, 0.12, 4.5, 0.15, '#bcaf99');
   if (id === 'library') {
     garden(43);
     box(0, 8.92, front + 0.17, 3.6, 2.62, 0.34, glass);
     box(0, 8.92, front + 0.42, 0.12, 2.65, 0.15, '#b5b9ac');
     for (const s of [-1, 1]) box(s * 10, 12.55, -5, 15, 0.35, 6, '#d1bfa7');
     for (const s of [-1, 1]) {
-      screen(s * 10.6, 3.08, front + 2, 10.8, 5.2, '#e7cb8b');
+      screen(s * 10.6, 3.08, front + 2, 10.8, 5.2, '#efe2ca');
       box(s * 5, 2.95, front + 2, 0.7, 5.9, 0.74, wall);
       box(s * 21, 5.8, front + 0.5, 1.3, 11.7, 1.25, '#f3c7a6');
       for (let j = 0; j < 5; j++) box(s * (12.6 + j * 2.32), 3, front + 2.8, 0.27, 5.84, 0.48, cream);
@@ -341,6 +351,14 @@ export function landmark(p, tools) {
       box(i * 5, h + 0.76, front, 5.2, 1.3, 1.18, wall);
       for (const s of [-1, 1]) box(i * 5 + 1.3 * s, h + 1.49, front, 2.7, 0.22, 1.3, cream, 0, -s * 0.17);
     }
+    for (let f = 0; f < levels; f++) {
+      const y = f * level + level * 0.53 + 1.56;
+      for (const s of [-1, 1])
+        for (let j = 0; j < bays; j++) {
+          const x = s * (5 + spacing * (j + 0.5));
+          for (const k of [-1, 1]) box(x + 0.75 * k, y, front + 0.2, 1.65, 0.16, 0.42, cream, 0, -k * 0.24);
+        }
+    }
   }
   if (id === 'mca') {
     paving(0, front + 7, w * 0.94, 15, '#cfa983');
@@ -363,11 +381,17 @@ export function landmark(p, tools) {
     return informatics(tools, front);
   }
   if (id === 'admin') {
-    box(0, 9.2, front + 1.4, 12, 8.72, 3, '#247598');
-    for (let j = -4; j <= 4; j++) box(j * 1.42, 9.2, front + 2.95, 0.065, 8.72, 0.095, '#82adb8');
-    for (let j = 0; j < 6; j++) box(0, 5.2 + j * 1.57, front + 2.95, 12, 0.07, 0.08, '#74a1b4');
+    box(0, 9.2, front + 1.4, 12, 8.72, 3, '#24303b');
+    for (let j = -4; j <= 4; j++) box(j * 1.42, 9.2, front + 2.95, 0.065, 8.72, 0.095, '#9ab2be');
+    for (let j = 0; j < 6; j++) box(0, 5.2 + j * 1.57, front + 2.95, 12, 0.07, 0.08, '#90a9b6');
     for (const s of [-1, 1])
       for (let j = 0; j < 9; j++) box(s * (6.2 + j * 4.28), 6.65, front + 0.67, 0.62, 13.45, 1.53, '#faf6ef');
+    // Rooftop Indian tricolor flagpole above the central glazed bay.
+    cyl(0, h + 3.5, 0, 0.075, 6.4, 0.075, '#cfd4d8');
+    put('smooth', 0, h + 6.8, 0, 0.22, 0.25, 0.22, '#e2b548');
+    box(1.15, h + 6.22, 0, 2.25, 0.36, 0.04, '#ff9933');
+    box(1.15, h + 5.86, 0, 2.25, 0.36, 0.04, '#ffffff');
+    box(1.15, h + 5.5, 0, 2.25, 0.36, 0.04, '#138808');
     adminLawn(tools);
   }
   if (id === 'botany' || id === 'pharmacy') garden(23);
@@ -384,10 +408,21 @@ export function landmark(p, tools) {
   }
   if (id === 'guest') {
     cyl(0, 0.46, front + 12, 7, 0.92, 7, '#a74737');
-    cyl(0, 1, front + 12, 6, 0.95, 6, '#6d963f');
+    cyl(0, 0.94, front + 12, 7.15, 0.11, 7.15, '#efe8d8');
+    cyl(0, 1, front + 12, 6, 0.95, 6, '#5c8434');
+    for (let k = 0; k < 8; k++) {
+      const a = (k * pi) / 4;
+      cyl(6.4 * Math.sin(a), 1.05, front + 12 + 6.4 * Math.cos(a), 0.45, 0.42, 0.45, '#b65b3d');
+      put('crown', 6.4 * Math.sin(a), 1.42, front + 12 + 6.4 * Math.cos(a), 0.65, 0.5, 0.65, '#4b7631');
+    }
+  }
+  if (id === 'commerce') {
+    for (const x of [-12.2, -6.4]) box(x, 1.45, front + 13.5, 0.09, 2.9, 0.09, '#2b476e');
+    sign('COMMERCE & BUSINESS MANAGEMENT', 2.45, front + 13.58, 6.4, 1.08, '#1e467c', '#fff', -9.3);
   }
   if (id === 'sdlce') {
     cyl(0, h + 1.3, front, 12, 0.82, 12, '#6f4f3f');
+    box(0, h * 0.68, front + 0.14, 15, h * 0.62, 0.35, '#c9dbe7');
     for (const s of [-1, 1]) {
       box(s * 15, h / 2, front + 0.45, 6, h + 0.94, 0.55, trim);
       for (const y of [2.5, 7.2, 11.9]) box(s * 15, y, front + 0.79, 2.68, 2.7, 0.4, glass);
@@ -395,18 +430,23 @@ export function landmark(p, tools) {
     }
   }
   const tall = ['commerce', 'botany', 'pharmacy', 'guest', 'exam'].includes(id);
-  const porch = 4.4;
+  const porch = id === 'admin' ? 5.6 : 4.4;
   for (const s of [-1, 1]) {
     const color = ['botany', 'guest'].includes(id) ? trim : cream;
-    column(s * 5, front + porch - 0.57, tall ? h : 5, 1.03, color);
-    if (tall) box(s * 5, h / 2, front + 0.7, 0.7, h, 1.4, color);
+    if (id === 'admin') {
+      box(s * 5.4, 2.55, front + porch - 0.8, 0.55, 5.1, 0.72, '#f3f1e8', 0, 0, -0.14);
+    } else {
+      column(s * 5, front + porch - 0.57, tall ? h : 5, 1.03, color);
+      if (tall) box(s * 5, h / 2, front + 0.7, 0.7, h, 1.4, color);
+    }
   }
   if (tall) {
     slab(h, 12.5, porch + 1, trim, 0.68, front + porch * 0.5);
     box(0, h - 2.73, front + 0.28, 6.6, 3, 0.49, glass);
   }
   steps(front + porch, 10, 4);
-  slab(4.86, 13, porch + 1.3, cream, 0.74, front + porch * 0.5);
+  slab(4.86, 13, porch + 1.3, id === 'botany' ? '#16689d' : id === 'admin' ? '#195698' : cream, 0.74, front + porch * 0.5);
+  if (id === 'admin') slab(4.56, 13.1, porch + 1.25, '#f3f1e8', 0.2, front + porch * 0.5);
   const title =
     {
       botany: 'DEPT. OF BOTANY',
