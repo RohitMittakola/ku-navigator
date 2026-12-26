@@ -111,16 +111,17 @@ server.on('upgrade', (req, socket, head) => {
   socket.setNoDelay?.(true);
   sockets.handleUpgrade(req, socket, head, (ws) => sockets.emit('connection', ws, req));
 });
-const room = new Map(),
+const membersRoom = new Map(),
+  demoRoom = new Map(),
   limit = 8;
 // Each slot maps to a distinct landing spot, even when everyone travels at once.
-function freeSlot() {
+function freeSlot(room) {
   const taken = new Set([...room.values()].map((ws) => ws.person.slot));
   let slot = 0;
   while (taken.has(slot)) slot++;
   return slot;
 }
-function groupAt(key) {
+function groupAt(room, key) {
   return [...room.values()].filter((w) => w.moment === key).map((w) => w.person.id);
 }
 function changeMoment(ws, key) {
@@ -128,13 +129,13 @@ function changeMoment(ws, key) {
   if (previous === key) return;
   ws.moment = key;
   for (const stop of [previous, key]) {
-    if (stop) broadcast({ type: 'reunion', stop, ids: groupAt(stop) });
+    if (stop) broadcast(ws.room, { type: 'reunion', stop, ids: groupAt(ws.room, stop) });
   }
 }
 function leave(ws) {
-  if (!ws.person || !room.delete(ws.person.id)) return;
+  if (!ws.person || !ws.room.delete(ws.person.id)) return;
   changeMoment(ws, null);
-  broadcast({ type: 'leave', id: ws.person.id });
+  broadcast(ws.room, { type: 'leave', id: ws.person.id });
 }
 const zones = new Set([
   'campus',
@@ -153,7 +154,7 @@ function send(ws, msg) {
   if (ws.bufferedAmount > 512 * 1024) return ws.terminate();
   ws.send(JSON.stringify(msg));
 }
-function broadcast(msg, except) {
+function broadcast(room, msg, except) {
   for (const ws of room.values()) if (ws !== except) send(ws, msg);
 }
 function reject(ws, msg) {
@@ -194,7 +195,7 @@ function readTicket(token) {
   const data = JSON.parse(Buffer.from(p, 'base64url').toString());
   if (data.expiry > Date.now()) return data;
 }
-const connected = (id) => [...room.values()].find((p) => p.account === id);
+const connected = (id, room = membersRoom) => [...room.values()].find((p) => p.account === id);
 async function login(ws, msg) {
   const resume = msg.type === 'resume' ? readTicket(msg.ticket) : null;
   const account = resume?.id ?? msg.id;
@@ -207,15 +208,24 @@ async function login(ws, msg) {
   try {
     if (ws.readyState !== WebSocket.OPEN) return;
     if (msg.type === 'request') {
+      if (cloud && ['demo1', 'demo2'].includes(msg.id))
+        return reject(ws, 'This demo needs no approval. Go back to sign in.');
       if (over('request:' + ws.ip, 5)) return reject(ws, 'Please wait a minute before requesting again.');
       const code = await members.request(msg);
       send(ws, { type: 'requested', code });
       ws.close(1000);
       return;
     }
-    const user = resume ? await members.recover(resume) : await members.login(msg);
+    // Public demos have no membership record and never enter the approved campus.
+    const demo = cloud && typeof account === 'string' && /^demo[12]$/.test(account);
+    if (demo && !resume && msg.password !== 'password' + account.at(-1))
+      throw new Denied('Check your demo ID and password.');
+    ws.room = demo ? demoRoom : membersRoom;
+    const user = demo
+      ? { id: account, name: 'Explorer ' + account.at(-1) }
+      : resume ? await members.recover(resume) : await members.login(msg);
     if (ws.readyState !== WebSocket.OPEN) return;
-    if (connected(user.id) && connected(user.id).session !== resume?.session)
+    if (connected(user.id, ws.room) && connected(user.id, ws.room).session !== resume?.session)
       return reject(ws, 'This student ID is already online.');
     ws.status = 'verified';
     ws.account = user.id;
@@ -234,9 +244,10 @@ async function login(ws, msg) {
 async function joinRoom(ws, msg) {
   if (!['checks', 'kurti'].includes(msg.look)) return reject(ws, 'Invalid profile.');
   ws.status = 'joining';
+  const room = ws.room;
   let user;
   try {
-    user = await members.join(ws.identity, msg.name);
+    user = room === demoRoom ? ws.identity : await members.join(ws.identity, msg.name);
   } catch (e) {
     if (e instanceof Denied && !ws.identity.name) {
       ws.status = 'verified';
@@ -245,7 +256,7 @@ async function joinRoom(ws, msg) {
     throw e;
   }
   if (ws.readyState !== WebSocket.OPEN) return;
-  const old = connected(ws.account);
+  const old = connected(ws.account, room);
   if (old) {
     if (ws.session !== old.session) return reject(ws, 'This student ID is already online.');
     old.close(4001);
@@ -255,20 +266,20 @@ async function joinRoom(ws, msg) {
   clearTimeout(ws.deadline);
   ws.status = 'live';
   ws.person = {
-    id: randomUUID(), slot: freeSlot(), name: user.name, look: msg.look,
+    id: randomUUID(), slot: freeSlot(room), name: user.name, look: msg.look,
     voice: false, muted: true, pose: null,
   };
   send(ws, {
     type: 'welcome',
     self: ws.person,
     others: [...room.values()].map((w) => w.person),
-    groups: Object.fromEntries(moments.map(({ key }) => [key, groupAt(key)])),
+    groups: Object.fromEntries(moments.map(({ key }) => [key, groupAt(room, key)])),
     iceServers,
     admin: !!user.admin,
     ticket: resumeTicket(ws),
   });
   room.set(ws.person.id, ws);
-  broadcast({ type: 'arrive', person: ws.person }, ws);
+  broadcast(ws.room, { type: 'arrive', person: ws.person }, ws);
 }
 async function admin(ws, msg) {
   if (!ws.identity?.admin || ws.account !== 'rohit') return reject(ws, 'Owner access required.');
@@ -289,6 +300,7 @@ async function admin(ws, msg) {
   }
 }
 function handle(ws, msg) {
+  const room = ws.room;
   const p = ws.person;
   if (msg.type === 'move') {
     const { zone, x, z, yaw, jump, gesture } = msg;
@@ -308,17 +320,17 @@ function handle(ws, msg) {
     const floor = zone === 'informatics' && Number.isFinite(msg.floor) && msg.floor >= 0 && msg.floor <= 4.2
       ? msg.floor : 0;
     p.pose = { zone, x, z, yaw, jump, gesture, item, floor };
-    broadcast({ type: 'move', id: p.id, pose: p.pose }, ws);
+    broadcast(ws.room, { type: 'move', id: p.id, pose: p.pose }, ws);
     changeMoment(ws, momentAt(p.pose));
   } else if (msg.type === 'chat') {
     const body = normalize(msg.body);
     if (!body || body.length > 240 || Date.now() - ws.lastChat < 400) return;
     ws.lastChat = Date.now();
-    broadcast({ type: 'chat', id: p.id, body });
+    broadcast(ws.room, { type: 'chat', id: p.id, body });
   } else if (msg.type === 'voice') {
     p.voice = msg.on === true;
     p.muted = !p.voice || msg.muted !== false;
-    broadcast({ type: 'voice', id: p.id, on: p.voice, muted: p.muted });
+    broadcast(ws.room, { type: 'voice', id: p.id, on: p.voice, muted: p.muted });
   } else if (msg.type === 'signal') {
     const other = room.get(msg.to);
     if (other && other !== ws && other.person.voice && p.voice)
@@ -394,10 +406,10 @@ setInterval(() => {
 }, 25000).unref();
 if (cloud)
   setInterval(async () => {
-    if (!room.size) return;
+    if (!membersRoom.size) return;
     try {
       const current = await members.valid();
-      for (const w of room.values()) if (!current(w.identity)) reject(w, 'Access revoked by the owner.');
+      for (const w of membersRoom.values()) if (!current(w.identity)) reject(w, 'Access revoked by the owner.');
     } catch (e) {
       console.error('Member check failed', e?.message || e);
     }

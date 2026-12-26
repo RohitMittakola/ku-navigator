@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { local } from './parts.js';
-import { simUniforms } from './surfaces.js';
+import { canalWater } from './water.js';
 const { hypot, sin, cos, atan2, PI } = Math;
 
 // The existing bank road gives a continuous tangent around the northern bend.
@@ -70,12 +70,22 @@ export function canal(t) {
   const { box, sign } = t;
   // Flush deck lets the player cross from the main campus.
   t.put('step', 0, 0.105, 0, 9, 0.12, 40, '#88847b');
+  for (let i = -3; i <= 3; i++)
+    t.put('step', 0, 0.17, 5.72 * i, 0.11, 0.01, 2.72, '#f1e5c4');
+  for (const end of [-1, 1])
+    t.put('step', 0, 0.17, end * 19.55, 8.04, 0.01, 0.12, '#47433c');
   for (const side of [-1, 1]) {
     const x = side * 4.2;
+    t.put('step', side * 3.49, 0.17, 0, 0.13, 0.01, 38.95, '#eed18e');
     box(x, 0.32, 0, 0.46, 0.38, 40, '#e2d6be');
+    box(x, 0.22, 0, 0.49, 0.13, 40, '#716953');
     for (let j = -10; j <= 10; j++) {
       box(x, 0.8, j * 1.96, 0.32, 1.32, 0.36, '#e5d9c4');
       box(x, 0.45, j * 1.96, 0.35, 0.55, 0.39, j % 2 ? '#473e34' : '#e1ad47');
+      if (!(j % 3)) {
+        box(x - side * 0.17, 1.12, j * 1.96, 0.05, 0.24, 0.18, '#393c3a');
+        box(x - side * 0.2, 1.12, j * 1.96, 0.02, 0.16, 0.12, '#e58838');
+      }
     }
     for (const h of [0.79, 1.37]) box(x, h, 0, 0.24, 0.16, 39.8, '#f1e6ce');
   }
@@ -92,6 +102,7 @@ export function landscape(t, boundary, canalPath, nearRoad, clear, grain, collis
   // A continuous strip with shared joints, shallow banks and rippled water.
   const vertices = [],
     uv = [],
+    flow = [],
     indices = [];
   const line = (points, width, color) => {
     c.beginPath();
@@ -112,7 +123,7 @@ export function landscape(t, boundary, canalPath, nearRoad, clear, grain, collis
         yaw = atan2(x - ax, z - az);
       run += len;
       const k = i * 2;
-      indices.push(k - 2, k - 1, k, k, k - 1, k + 1);
+      indices.push(k - 2, k, k - 1, k, k + 1, k - 1);
       const n = Math.ceil(len / 2.8);
       for (let j = 0; j < n; j++) {
         const X = ax + ((x - ax) * (j + 0.5)) / n,
@@ -126,59 +137,38 @@ export function landscape(t, boundary, canalPath, nearRoad, clear, grain, collis
           if (nearRoad(u, v, 2.1) || bridge(u, v)) continue;
           put('step', u, 0.15, v, 3.7, 0.39, len / n + 0.12, '#a69778', yaw, side * 0.24);
           if (rand() < 0.35) put('leaves', u, 0.85, v, 3.3, 1.83, 1, '#6b8739', yaw);
+          // Wet rocks and rushes close to the pedestrian crossing. Keep the
+          // campus seed independent of the number of stones on the bank.
+          if (hypot(u - 815, v + 691) < 125) {
+            const phase = i * 9.3 + j * 3.72 + side;
+            const offset = 12.3 + 0.49 * sin(phase);
+            const bx = X + side * offset * cos(yaw), bz = Z - side * offset * sin(yaw);
+            if (sin(phase * 0.49) > -0.1) {
+              const r = 0.72 + 0.38 * cos(phase * 3);
+              put('rock', bx, 0.04, bz, r, r * 0.71, r * 1.6, '#615a47', phase, 0.3);
+              put('rock', bx + 0.57 * sin(yaw), 0.03, bz + 0.57 * cos(yaw),
+                r * 0.6, r * 0.45, r, '#80735e', phase * 1.7);
+            }
+            if (cos(phase * 0.41) > -0.4)
+              put('sedge', bx, 0.01, bz, 0.62, 2.8 + sin(phase), 0.75,
+                cos(phase) > 0 ? '#929b4e' : '#688344', phase);
+          }
         }
       }
     }
     for (const s of [-1, 1]) {
       vertices.push(x + s * 12.8 * sin(a), 0.045, z - s * 12.8 * cos(a));
-      uv.push(s * 1.4, run / 11);
+      uv.push(s * 12.8, run);
+      flow.push(cos(a), sin(a));
     }
   });
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('flow', new T.Float32BufferAttribute(flow, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
-  const water = new T.MeshStandardMaterial({
-    color: '#144a50',
-    map: noiseTex,
-    side: T.DoubleSide,
-    roughness: 0.12,
-    metalness: 0.22,
-  });
-  water.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = simUniforms.uTime;
-    shader.fragmentShader =
-      'uniform float uTime;\n' +
-      shader.fragmentShader
-        .replace(
-          '#include <map_fragment>',
-          `
-      vec2 wUv1=vMapUv*vec2(.09,.36)+vec2(uTime*.012,-uTime*.026);
-      vec2 wUv2=vMapUv*vec2(.16,.24)+vec2(-uTime*.009,uTime*.018);
-      float r1=texture2D(map,wUv1).g;
-      float r2=texture2D(map,wUv2).r;
-      float ripple=(r1+r2)*.5;
-      float edge=smoothstep(.95,1.39,abs(vMapUv.x));
-      float glint=pow(max(0.,1.-abs(dot(normalize(vNormal),normalize(vViewPosition)))),3.2);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.44,.54),glint*.52);
-      diffuseColor.rgb*=.80+.36*ripple-.42*edge;
-    `,
-        )
-        .replace(
-          '#include <normal_fragment_maps>',
-          `
-      #include <normal_fragment_maps>
-      vec2 wN1=vMapUv*vec2(.12,.45)+vec2(uTime*.012,-uTime*.026);
-      vec2 wN2=vMapUv*vec2(.2,.32)+vec2(-uTime*.009,uTime*.018);
-      float h0=texture2D(map,wN1).g+texture2D(map,wN2).r;
-      float hx=texture2D(map,wN1+vec2(.015,0.)).g+texture2D(map,wN2+vec2(.015,0.)).r;
-      float hz=texture2D(map,wN1+vec2(0.,.015)).g+texture2D(map,wN2+vec2(0.,.015)).r;
-      normal=normalize(normal+mat3(viewMatrix)*vec3(h0-hx,0.,h0-hz)*.85);
-    `,
-        );
-  };
-  const river = new T.Mesh(geo, water);
+  const river = new T.Mesh(geo, canalWater(noiseTex));
   river.receiveShadow = true;
   addObject(river, t.canalPlace);
 

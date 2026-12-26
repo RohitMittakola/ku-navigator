@@ -66,11 +66,22 @@ export function landmark(p, tools) {
       box(s * (width / 2 - 0.1), y + 0.58, 0, 0.36, 0.86, depth, cream);
       box(0, y + 0.58, s * (depth / 2 - 0.1), width, 0.86, 0.36, cream);
     }
+    // Rooftop service lines, rainwater pipes and tank reinforcement hoops.
+    for (const s of [-1, 1]) {
+      cyl(s * (width * 0.5 - 1), y / 2, -depth * 0.5 - 0.52, 0.165, y + 0.4, 0.165, '#a89a84');
+      for (let k = 1; k < y; k += 3.1)
+        cyl(s * (width * 0.5 - 1), k, -depth * 0.5 - 0.52, 0.205, 0.11, 0.205, '#746c61');
+    }
+    const pipeWidth = width * 0.54;
+    box(width * 0.05, y + 0.55, -depth * 0.28, pipeWidth, 0.15, 0.15, '#847f73');
+    for (let i = 0; i < pipeWidth; i += 4)
+      box(width * 0.32 - i, y + 0.45, -depth * 0.28, 0.24, 0.15, 0.47, '#b9ae9c');
     box(-width * 0.22, y + 1.6, -depth * 0.23, 6, 3.05, 4.7, wall);
     box(-width * 0.22, y + 3.21, -depth * 0.23, 6.6, 0.4, 5.2, cream);
     for (let j = 0; j < 2; j++) {
       const x = width * 0.32 - j * 2.6;
       cyl(x, y + 1.51, -depth * 0.28, 2.2, 2.4, 2.2, '#5e686a');
+      for (let n = 0; n < 5; n++) cyl(x, y + 0.61 + 0.46 * n, -depth * 0.28, 2.26, 0.082, 2.26, '#445056');
       cyl(x, y + 2.79, -depth * 0.28, 1.55, 0.23, 1.55, '#434d50');
     }
   }
@@ -159,7 +170,7 @@ export function landmark(p, tools) {
       put('smooth', s * 12.45, 11.2, 0, 0.55, 1.35, 0.85, stone, 0, -s * 0.45);
       box(s * 16, 1.1, 0, 13, 2.2, 0.8, edge);
       box(s * 10.3, 1.35, 0.25, 0.68, 2.7, 0.68, stone);
-      put('smooth', s * 10.3, 2.95, 0.25, 0.56, 0.56, 0.56, '#f6f2e2');
+      put('lantern', s * 10.3, 2.95, 0.25, 0.56, 0.56, 0.56, '#f6f2e2');
       for (let j = 0; j < 14; j++) box(s * (10 + j * 0.94), 3, 0, 0.13, 2.2, 0.13, '#23262b');
       box(s * 16, 4, 0, 13, 0.14, 0.19, '#ede9de');
       box(s * 16, 2.35, 0, 13, 0.1, 0.16, '#ede9de');
@@ -308,6 +319,44 @@ export function landmark(p, tools) {
   for (const i of [-1, 0, 1]) box(i * 2.2, 2.5, front + 0.46, 0.12, 4.5, 0.15, '#bcaf99');
   if (id === 'library') {
     garden(43);
+    // Narrow shaded transom, glazed door leaves and individual brass pull handles.
+    for (const s of [-1, 1]) {
+      box(s * 1.1, 2.31, front + 0.416, 2.07, 2.86, 0.055, glass);
+      box(s * 0.25, 2.23, front + 0.53, 0.055, 0.68, 0.08, '#cfb382');
+      box(s * 2.89, 2.62, front + 0.46, 1.2, 1.14, 0.08, '#af8052');
+      for (let n = 0; n < 3; n++)
+        box(
+          s * 2.89 - 0.36 + 0.36 * n,
+          2.64 + 0.05 * Math.sin(n),
+          front + 0.512,
+          0.29,
+          0.43,
+          0.028,
+          ['#e7e4c4', '#e7b898', '#f4eedc'][n],
+          0,
+          0.07 * Math.sin(3 * n + s),
+        );
+      for (const z of [8, 18, 28, 38]) {
+        const x = s * 4.57;
+        cyl(x, 0.41, front + z, 0.146, 0.78, 0.146, '#303c38');
+        put('lantern', x, 0.92, front + z, 0.196, 0.27, 0.196, '#ffdda2');
+        cyl(x, 1.09, front + z, 0.26, 0.068, 0.26, '#26342f');
+        put('pool', x, 0.04, front + z, 6, 6, 1, '#ffbe71', 0, 0, -pi / 2);
+      }
+      put('glow', s * 2.6, 5.33, front + 3, 2.25, 0.072, 0.18, '#ffeacf');
+    }
+    box(0, 3.81, front + 0.47, 7.61, 0.13, 0.13, '#bcaf99');
+    // Two tilted arrays on the terrace. Keep a service aisle between rows.
+    for (const s of [-1, 1])
+      for (let n = 0; n < 10; n++) {
+        const x = s * (5.6 + n * 1.41);
+        for (const offset of [-1, 1])
+          box(x, h + 0.72 - 0.18 * offset, 6.1 + offset * 0.89, 0.078, 0.68 - 0.36 * offset, 0.08, '#86847e');
+        box(x, h + 1.06, 6.1, 1.39, 0.084, 2.34, '#d5d3c2', 0, 0, 0.2);
+        box(x, h + 1.108, 6.1, 1.32, 0.044, 2.26, '#243a52', 0, 0, 0.2);
+        for (const side of [-1, 0, 1])
+          box(x, h + 1.135 - 0.11 * side, 6.1 + 0.54 * side, 1.32, 0.013, 0.019, '#afbfc9', 0, 0, 0.2);
+      }
     box(0, 8.92, front + 0.17, 3.6, 2.62, 0.34, glass);
     box(0, 8.92, front + 0.42, 0.12, 2.65, 0.15, '#b5b9ac');
     for (const s of [-1, 1]) box(s * 10, 12.55, -5, 15, 0.35, 6, '#d1bfa7');
@@ -445,7 +494,14 @@ export function landmark(p, tools) {
     box(0, h - 2.73, front + 0.28, 6.6, 3, 0.49, glass);
   }
   steps(front + porch, 10, 4);
-  slab(4.86, 13, porch + 1.3, id === 'botany' ? '#16689d' : id === 'admin' ? '#195698' : cream, 0.74, front + porch * 0.5);
+  slab(
+    4.86,
+    13,
+    porch + 1.3,
+    id === 'botany' ? '#16689d' : id === 'admin' ? '#195698' : cream,
+    0.74,
+    front + porch * 0.5,
+  );
   if (id === 'admin') slab(4.56, 13.1, porch + 1.25, '#f3f1e8', 0.2, front + porch * 0.5);
   const title =
     {

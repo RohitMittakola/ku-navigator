@@ -659,3 +659,16 @@
     min-height: 36px;
   }
 }
+
+#lightMode {color:#aa5a16}
+#lightMode[data-light="evening"] {background:#ffdcaa;color:#8d3610}
+#lightMode[data-light="dusk"] {background:#23314e;color:#fff4cc}
+body.indoors #lightMode, [data-view="map"] #lightMode, [data-view="gps"] #lightMode {display:none}
+@media (max-height:740px) {
+  [data-view="orbit"] nav {gap:5px}
+  [data-view="orbit"] .turns {display:none}
+}
+@media (max-height:555px) {
+  [data-view="walk"] nav {top:73px;transform:none}
+  [data-view="fly"] nav {top:55%;gap:2px}
+}

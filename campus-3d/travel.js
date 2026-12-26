@@ -562,6 +562,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     resize();
     kick();
   }
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   function tick(time) {
     frame = 0;
     if (!mode) return;
@@ -584,6 +585,9 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       boosting = false;
       if (!flying && shared?.active) {
         if (shared.animating || time - lastDraw > 45) draw();
+        frame = requestAnimationFrame(tick);
+      } else if (!room && !reducedMotion.matches) {
+        if (time-lastDraw > 55) draw();
         frame = requestAnimationFrame(tick);
       } else previous = 0;
       return;

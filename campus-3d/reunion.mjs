@@ -15,6 +15,7 @@ export const doors = {
   digital: at('digital', 0, 21),
   tea: at('gate1', -11, -8),
   ground: at('ground', 43, -30),
+  canal: at('canal', -2, 0, Math.PI / 2),
   // The space between tables and serving bay, and the front edge of the stage.
   mess: at('mess', -5.35, 5.4),
   hall: at('auditorium', 0, -18.85, Math.PI),

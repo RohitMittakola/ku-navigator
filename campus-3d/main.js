@@ -1,3 +1,6 @@
+import { walkerShadows } from './shadows.js';
+import { makeLife } from './life.js';
+import { campusLens } from './lens.js';
 import { community } from './social.js';
 import { makeGps } from './gps.js';
 import { viewpoints } from './interiors.js';
@@ -10,6 +13,9 @@ import { makeCampus } from './model.js';
 
 const $ = (s) => document.querySelector(s);
 const icons = {
+  day: 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0Z',
+  evening: 'M3 18h18M6 21h12M2 14h2m16 0h2M12 4v2M5 7l1.5 1.5m11 0L19 7M7 14a5 5 0 0 1 10 0',
+  dusk: 'M20 15A9 9 0 1 1 9 3a9 9 0 0 0 11 12ZM17 3v6m-3-3h6',
   gps: 'M12 1v4m0 14v4M1 12h4m14 0h4M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   walk: 'M14 5a1.6 1.6 0 1 1 0-3.2A1.6 1.6 0 1 1 14 5ZM6 13l1-4 5-2 4 5 4 1M12 7l-2 7 5 3 1 5M10 14l-2 5-4 2',
   orbit: 'M20 7c5 3-1 8-8 9S0 15 2 11l3-3M5 4v4H1M17 18a7 7 0 1 1 1-11M9 19a7 7 0 0 0 8-1',
@@ -99,7 +105,7 @@ function showDialog(title, body) {
 $('#brand').onclick = $('#info').onclick = () =>
   showDialog(
     'KU Navigator',
-    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. In Walk, choose Direction beside a search result to keep walking from your current spot. The arrow points straight at the destination. Tap it to turn. It does not plan a route around walls. Use Join friends to request access. Send your code to Rohit and return in this browser after approval. With a student, use W/S to move, A/D to steer, and Space or Jump to jump. Drag the scene or Look to glance around. Release to face forward. Use the POV control to switch camera. Use Friends to meet up, visit hangouts or join voice muted. You can walk freely without a schedule. Enter opens walkable interpretations of Central Library and Informatics. You can visit the reading room, classroom and computer lab from their halls. Enter also takes you inside the auditorium, Phule Hostel, Babu Jagjeevan Ram Hostel or Common Mess. Use the same button to cycle through interior viewpoints. Reset returns you to the entrance.</p><em>GPS uses your device location only while GPS mode is open. The blue dot shows your fix and the circle shows its accuracy. Choose a destination to follow the blue line to a nearby road. The flag marks the building. Tap Recenter to follow your location again after panning. Stop GPS ends tracking. KU Navigator calculates routes on this device without saving or sending your location. Building positions and access roads are estimates. Check campus signs and use permitted paths.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). References include KU Navigator photos and Google Maps satellite and place views. Estimated details are described on the place cards.</p>',
+    '<p>Explore Kakatiya University in Hanamkonda, Telangana. Select a label, tap an unnamed building or search for a place. Use the arrows on the place card to visit the next landmark.</p><p>In Orbit, drag to rotate or tilt. Pinch or scroll to zoom. Isolate hides surrounding objects. Switch to Map to pan or see the plan.</p><p>In Walk and Fly, drag to look around. Use WASD, arrow keys or the on-screen stick to move. Hold Shift to speed up. Tap open ground to walk straight there. A wall stops you. In Walk, Q and E turn you left and right. In Fly, E raises the camera and Q lowers it. Choose a place to start there. In Walk, choose Direction beside a search result to keep walking from your current spot. The arrow points straight at the destination. Tap it to turn. It does not plan a route around walls. Use the sun button to cycle through daylight, golden hour and dusk. Use Join friends to explore together with demo1 and demo2 or request access. Send your code to Rohit and return in this browser after approval. With a student, use W/S to move, A/D to steer, and Space or Jump to jump. Drag the scene or Look to glance around. Release to face forward. Use the POV control to switch camera. Use Friends to meet up, visit hangouts or join voice muted. You can walk freely without a schedule. Enter opens walkable interpretations of Central Library and Informatics. You can visit the reading room, classroom and computer lab from their halls. Enter also takes you inside the auditorium, Phule Hostel, Babu Jagjeevan Ram Hostel or Common Mess. Use the same button to cycle through interior viewpoints. Reset returns you to the entrance.</p><em>GPS uses your device location only while GPS mode is open. The blue dot shows your fix and the circle shows its accuracy. Choose a destination to follow the blue line to a nearby road. The flag marks the building. Tap Recenter to follow your location again after panning. Stop GPS ends tracking. KU Navigator calculates routes on this device without saving or sending your location. Building positions and access roads are estimates. Check campus signs and use permitted paths.</em><p>Roads, site outline and building data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL). References include KU Navigator photos and Google Maps satellite and place views. Estimated details are described on the place cards.</p>',
   );
 $('#close').onclick = () => $('dialog').close();
 $('#details').onclick = $('#photo').onclick = () => {
@@ -257,7 +263,12 @@ const canvas = document.createElement('canvas'),
 const camera = new T.PerspectiveCamera(39, 1, 1, 12000);
 let renderer;
 try {
-  renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance',
+  });
 } catch (err) {
   document.body.replaceChildren($('#map'));
   $('#labels').remove();
@@ -291,7 +302,8 @@ scene.fog = new T.FogExp2('#e2eddc', 0.0018);
   envTex.dispose();
   pmrem.dispose();
 }
-scene.add(new T.HemisphereLight('#cde3ff', '#7d6e54', 0.84));
+const hemisphere = new T.HemisphereLight('#cde3ff', '#997659', 1.05);
+scene.add(hemisphere);
 const bounce = new T.DirectionalLight('#a6c8f5', 0.38);
 bounce.position.set(0.55, 0.55, -1);
 scene.add(bounce);
@@ -299,12 +311,82 @@ const sun = new T.DirectionalLight('#fff0d2', 3.15);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.00018;
-sun.shadow.normalBias = 0.12;
-sun.shadow.radius = 2.4;
+sun.shadow.normalBias = 0.044;
+sun.shadow.radius = 1.55;
 scene.add(sun, sun.target);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.shadowMap.type = T.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
+const lens = campusLens(renderer);
+const shadows = walkerShadows(renderer, scene);
+const lighting = [
+  {
+    id: 'day',
+    label: 'Daylight',
+    dir: [-0.96, 1, 0.46],
+    sun: '#fff0d7',
+    power: 3.4,
+    haze: '#d7e7ed',
+    sky: '#2473bd',
+    fill: '#cde5ff',
+    ambient: 1.07,
+    env: 0.32,
+  },
+  {
+    id: 'evening',
+    label: 'Golden hour',
+    dir: [-0.97, 0.38, 0.38],
+    sun: '#ffb767',
+    power: 4.8,
+    haze: '#ffd0a1',
+    sky: '#4879ac',
+    fill: '#c0d9ff',
+    ambient: 0.96,
+    env: 0.27,
+  },
+  {
+    id: 'dusk',
+    label: 'Dusk',
+    dir: [-0.68, 0.58, 0.62],
+    sun: '#9cbbff',
+    power: 0.86,
+    haze: '#bc8294',
+    sky: '#122555',
+    fill: '#759de9',
+    ambient: 0.74,
+    env: 0.13,
+  },
+];
+let lightIndex = 0;
+function applyLighting() {
+  const l = lighting[lightIndex];
+  simUniforms.uSun.value.set(...l.dir).normalize();
+  simUniforms.uDusk.value = Number(l.id === 'dusk');
+  simUniforms.uSunset.value = Number(l.id === 'evening');
+  simUniforms.uZenith.value.set(l.sky);
+  simUniforms.uHaze.value.set(l.haze);
+  scene.fog.color.copy(simUniforms.uHaze.value);
+  scene.environmentIntensity = l.env;
+  sun.color.set(l.sun);
+  sun.intensity = l.power;
+  hemisphere.color.set(l.fill);
+  hemisphere.intensity = l.ambient;
+  bounce.intensity = l.id === 'dusk' ? 0.12 : 0.33;
+  campus.lighting(simUniforms.uDusk.value);
+  lastSize = 0;
+  const button = $('#lightMode');
+  button.dataset.light = l.id;
+  button.innerHTML = icon(l.id, 22);
+  button.title = l.label + '. Switch to ' + lighting[(lightIndex + 1) % lighting.length].label.toLowerCase();
+  button.setAttribute('aria-label', button.title);
+}
+$('#lightMode').onclick = () => {
+  if (!ready) return;
+  lightIndex = (lightIndex + 1) % lighting.length;
+  applyLighting();
+  if (isTravel()) travel.draw();
+  else draw();
+};
 const controls = new OrbitControls(camera, canvas);
 controls.mouseButtons = { LEFT: T.MOUSE.PAN, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.ROTATE };
 controls.touches = { ONE: T.TOUCH.PAN, TWO: T.TOUCH.DOLLY_ROTATE };
@@ -331,7 +413,9 @@ function limitPan() {
   camera.position.add(vec.subVectors(target, vec));
 }
 function resize() {
-  renderer.setPixelRatio(Math.min(small() ? 1.5 : 1.75, devicePixelRatio));
+  renderer.setPixelRatio(
+    Math.min(small() ? 1.5 : 1.75, devicePixelRatio, Math.sqrt(2700000 / (innerWidth * innerHeight))),
+  );
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -410,14 +494,19 @@ function paint(active, yaw, center = active.position, d = 75, interior) {
     lastInterior = null;
     renderer.shadowMap.needsUpdate = true;
   }
-  const size = Math.min(990, Math.max(85, d * 0.78));
-  scene.fog.density = 0.34 / Math.max(135, d);
-  if (shadowCenter.distanceTo(center) > size * 0.28 || Math.abs(size - lastSize) > size * 0.24) {
+  if (view === 'fly') d = Math.max(d, active.position.y * 1.8);
+  const size = Math.min(1050, Math.max(54, d * 0.74));
+  scene.fog.density = 0.27 / Math.max(95, d);
+  if (
+    Math.hypot(shadowCenter.x - center.x, shadowCenter.z - center.z) > size * 0.28 ||
+    Math.abs(size - lastSize) > size * 0.24
+  ) {
     const step = (2 * size) / 2048;
     shadowCenter.set(Math.round(center.x / step) * step, 0, Math.round(center.z / step) * step);
     lastSize = size;
     sun.target.position.copy(shadowCenter);
-    sun.position.copy(shadowCenter).addScaledVector(vec.set(-0.96, 1, 0.46), size * 1.5);
+    sun.position.copy(shadowCenter).addScaledVector(simUniforms.uSun.value, size * 2.1);
+    sun.shadow.normalBias = Math.min(0.42, size * 0.00083);
     const cam = sun.shadow.camera;
     Object.assign(cam, { left: -size, right: size, top: size, bottom: -size, near: 0.5, far: 4 * size });
     cam.updateProjectionMatrix();
@@ -425,7 +514,17 @@ function paint(active, yaw, center = active.position, d = 75, interior) {
   }
   $('#north svg').style.transform = 'rotate(' + yaw + 'rad)';
   sky.position.copy(active.position);
-  renderer.render(scene, active);
+  campus.detailAt(active.position, d);
+  campus.grass.visible = isTravel() && active.position.y < 18;
+  life(
+    active,
+    simUniforms.uTime.value,
+    solo || view === 'gps' || view === 'map',
+    view === 'walk' ? shared.pose : null,
+  );
+  shadows(active, simUniforms.uSun.value, isTravel() && active.position.y < 16 && !simUniforms.uDusk.value);
+  if (view === 'map' || view === 'gps') renderer.render(scene, active);
+  else lens(scene, active, simUniforms.uDusk.value);
 }
 function state() {
   return {
@@ -728,7 +827,8 @@ controls.addEventListener('change', draw);
 let down;
 canvas.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
 canvas.addEventListener('click', (e) => {
-  if (!ready || isTravel() || solo || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  if (!ready || isTravel() || solo || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5)
+    return;
   ray.setFromCamera({ x: (2 * e.clientX) / innerWidth - 1, y: 1 - (2 * e.clientY) / innerHeight }, camera);
   const hit = ray.intersectObjects(campus.selectable, false)[0];
   if (hit) {
@@ -761,7 +861,7 @@ window.addEventListener('resize', () => {
   else draw();
 });
 document.addEventListener('visibilitychange', stopMotion);
-let campus, travel, shared, gps, sky;
+let campus, travel, shared, gps, sky, life;
 const tickFrame = () =>
   Promise.race([
     new Promise((resolve) => requestAnimationFrame(resolve)),
@@ -795,6 +895,7 @@ async function boot() {
       travel.start('walk', null, { position: new T.Vector3(x, 0, z), yaw });
     },
   });
+  life = makeLife(scene, campus, collision);
   travel.attach(shared);
   gps = makeGps(campus, {
     camera,
@@ -814,23 +915,10 @@ async function boot() {
   });
   setLoad(86, 'Lighting sky, reflections & shadows…', 'Department of Informatics · Memories never log out');
   await tickFrame();
-  const skyGeo = new T.SphereGeometry(1400, 40, 48);
-  const colors = [];
-  const haze = new T.Color('#dce7dc'),
-    skyBlue = new T.Color('#478bc8');
-  for (let i = 0; i < skyGeo.attributes.position.count; i++) {
-    const y = skyGeo.attributes.position.getY(i) / 1400;
-    colors.push(
-      ...haze
-        .clone()
-        .lerp(skyBlue, Math.min(1, Math.max(0, y) * 1.82) ** 0.72)
-        .toArray(),
-    );
-  }
-  skyGeo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  applyLighting();
   sky = new T.Mesh(
-    skyGeo,
-    new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }),
+    new T.SphereGeometry(1400, 32, 18),
+    new T.MeshBasicMaterial({ side: T.BackSide, fog: false, depthWrite: false }),
   );
   skyLight(sky.material, campus.noiseMap);
   sky.renderOrder = -1;
@@ -858,3 +946,18 @@ async function boot() {
   }
 }
 boot();
+// Orbit still has running water and pedestrians when the camera is idle.
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+setInterval(() => {
+  if (
+    !ready ||
+    document.hidden ||
+    reducedMotion.matches ||
+    view !== 'orbit' ||
+    controls.getDistance() > 310 ||
+    performance.now() * 0.001 - simUniforms.uTime.value < 0.075 ||
+    document.querySelector('dialog[open]')
+  )
+    return;
+  paint(camera, controls.getAzimuthalAngle(), controls.target, controls.getDistance());
+}, 100);

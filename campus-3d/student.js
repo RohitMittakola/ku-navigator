@@ -128,7 +128,7 @@ function loft(parent, id, rows, color, period = 0.095) {
 }
 // Batch all opaque, rigid pieces on a bone into one draw. All students of
 // the same appearance share the resulting buffers, including profile previews.
-function batch(parent, id) {
+export function batch(parent, id) {
   const parts = parent.children.filter(
     (m) => m.isMesh && !m.material.map && !m.material.vertexColors && !m.material.transparent,
   );
@@ -167,7 +167,7 @@ function batch(parent, id) {
     return b;
   });
   parent.remove(...parts);
-  addMesh(parent, geo, colored);
+  return addMesh(parent, geo, colored);
 }
 function paint(id, draw) {
   return cached('tex' + id, () => {

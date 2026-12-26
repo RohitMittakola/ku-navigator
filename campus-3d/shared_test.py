@@ -64,6 +64,12 @@ def run(origin, passwords):
             a.wait_for_selector('#nameTags span:visible')
             a.wait_for_timeout(630)
             shot(a,'together')
+            m.click('#gestures')
+            m.click('[data-action=wave]')
+            a.get_by_role('button', name='Wave back · Anjali').click()
+            m.wait_for_timeout(550)
+            assert any(e['pose']['gesture']=='wave' for e in updates[1])
+            print('Two-way wave passed')
             for act in ['phone','read','stretch']:
                 a.click('#gestures')
                 a.click('[data-action='+act+']')

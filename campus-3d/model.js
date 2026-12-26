@@ -1,5 +1,8 @@
+import { receiveFootShadows } from './shadows.js';
+import { streetlife } from './streetlife.js';
+import { leafFan, branchCloud, meadow } from './greenery.js';
 import { engineeringRoads, waterway, landscape } from './landscape.js';
-import { asphalt, canopy, finish, glazing, makeNoise, roadsidePlanting } from './surfaces.js';
+import { asphalt, court, canopy, finish, glazing, makeNoise, roadsidePlanting } from './surfaces.js';
 import * as T from 'three';
 import { places } from './places.js';
 import plan from './plan.json';
@@ -16,7 +19,7 @@ function makeRockGeo() {
     const s = 1 + h * 0.14;
     pos.setXYZ(i, x * s, y * (0.94 + h * 0.1), z * s);
   }
-  const faceted = base.toNonIndexed();
+  const faceted = base;
   faceted.computeVertexNormals();
   return faceted;
 }
@@ -45,7 +48,8 @@ export function makeCampus(scene, collision) {
   archProfile.absellipse(0, 0, 0.5, 1, 0, Math.PI, false, 0);
   archProfile.closePath();
   const shapes = {
-    leaves: new T.PlaneGeometry(),
+    leaves: branchCloud(),
+    pinnae: leafFan(),
     smooth: new T.SphereGeometry(0.5, 16, 12),
     rock: makeRockGeo(),
     arch: new T.ExtrudeGeometry(archProfile, { depth: 1, bevelEnabled: false }),
@@ -72,6 +76,8 @@ export function makeCampus(scene, collision) {
   shapes.glass = shapes.step = shapes.box;
   shapes.stage = new T.CylinderGeometry(0.5, 0.5, 1, 40, 1, false, -pi / 2, pi);
   shapes.glow = shapes.box;
+  shapes.lantern = shapes.round;
+  shapes.pool = new T.PlaneGeometry();
   const batches = new Map(),
     obj = new T.Object3D(),
     temp = new T.Matrix4(),
@@ -504,21 +510,7 @@ export function makeCampus(scene, collision) {
         const tilt = -Math.atan2(dy, reach / 6),
           width = 0.97 * s * Math.sin(u * 2.98);
         box(X, point(u), Z, 0.087 * s, 0.065 * s, len * 1.14, '#76723e', a, 0, tilt);
-        for (const dir of [-1, 1]) {
-          put(
-            'tree',
-            X + dir * width * 0.21 * cos(a),
-            point(u) - width * 0.14,
-            Z - dir * width * 0.21 * sin(a),
-            width * 0.83,
-            0.12,
-            len * 1.67,
-            color,
-            a + 0.21 * dir,
-            -dir * 0.5,
-            tilt,
-          );
-        }
+        put('pinnae', X, point(u), Z, width * 1.23, width, len, color, a, 0.13 * sin(i * 4.12), tilt);
       }
     }
   }
@@ -610,7 +602,10 @@ export function makeCampus(scene, collision) {
   }
   function lamp(x, z) {
     cyl(x, 2.6, z, 0.14, 5.2, 0.14, '#374a42');
-    cyl(x, 5.33, z, 0.52, 0.49, 0.52, '#fff7ce');
+    cyl(x, 0.29, z, 0.28, 0.58, 0.28, '#293630');
+    cyl(x, 5.07, z, 0.49, 0.095, 0.49, '#293630');
+    put('lantern', x, 5.33, z, 0.52, 0.49, 0.52, '#fff7ce');
+    put('pool', x, 0.052, z, 12, 12, 1, '#ffba68', 0, 0, -pi / 2);
     cyl(x, 5.65, z, 0.8, 0.16, 0.8, '#31473f');
   }
   for (const p of places) {
@@ -837,6 +832,7 @@ export function makeCampus(scene, collision) {
     if (terrain(x, z) > 1.1 || z < -690 || (x < 72 && x > 15 && z < -517 && z > -597))
       tree(x, z, 0.7 + rand() * 0.86);
   }
+  streetlife({ addObject, collision, terrain, lanes, c });
   // Slight pigment variation on the terrain.
 
   const ink = grain.getContext('2d');
@@ -857,6 +853,7 @@ export function makeCampus(scene, collision) {
   const groundMaterial = new T.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0.0 });
 
   groundMaterial.onBeforeCompile = (shader) => {
+    receiveFootShadows(shader);
     shader.uniforms.fineGrain = { value: noiseMap };
     shader.vertexShader =
       'varying vec3 vGroundPos;\n' +
@@ -908,11 +905,26 @@ export function makeCampus(scene, collision) {
   finish(material, noiseMap);
   finish(rockMat, noiseMap, true);
   asphalt(scene, roads, noiseMap, box);
+  const library = places.find((p) => p.id === 'library');
+  const walkLength = 42.3,
+    offset = library.d / 2 + walkLength / 2;
+  const paving = court(
+    scene,
+    noiseMap,
+    library.x + offset * sin(library.a),
+    library.z + offset * cos(library.a),
+    library.a,
+    9.4,
+    walkLength,
+  );
+  objects.push({ mesh: paving, place: library });
   const land = new T.Mesh(new T.PlaneGeometry(span, span), groundMaterial);
   land.rotation.x = -pi / 2;
   land.position.z = -160;
   land.receiveShadow = true;
   scene.add(land);
+  const grass = meadow(tex, span);
+  scene.add(grass);
   const horizon = new T.Mesh(
     new T.PlaneGeometry(40000, 40000),
     new T.MeshStandardMaterial({ color: '#d6d4b7', roughness: 0.98, metalness: 0.0 }),
@@ -920,13 +932,45 @@ export function makeCampus(scene, collision) {
   horizon.rotation.x = -pi / 2;
   horizon.position.y = -2;
   scene.add(horizon);
+  const pinnae = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   const glow = new T.MeshBasicMaterial();
+  const lantern = new T.MeshBasicMaterial();
+  const pool = new T.MeshBasicMaterial({
+    blending: T.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    fog: true,
+  });
+  pool.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying vec2 vRadius;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRadius=uv*2.-1.;');
+    shader.fragmentShader =
+      'varying vec2 vRadius;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+      diffuseColor.a*=.24*pow(max(0.,1.-dot(vRadius,vRadius)),3.);`,
+      );
+  };
+  // Keep high polygon foliage and stone in the near field. Billboards still cast
+  // shadows on the distant canopy. Batches keep colours and collision data.
+  const simplified = {
+    leaves: new T.PlaneGeometry(),
+    rock: new T.DodecahedronGeometry(0.5),
+    smooth: new T.IcosahedronGeometry(0.5, 1),
+    round: new T.CylinderGeometry(0.5, 0.5, 1, 6),
+  };
+  const detail = [];
   for (const { shape, owner, ms, colors } of batches.values()) {
     const mesh = new T.InstancedMesh(
       shapes[shape],
       {
         glass,
         glow,
+        lantern,
+        pool,
+        pinnae,
         leaves: foliage,
         rock: rockMat,
         smooth: smoothMat,
@@ -940,11 +984,35 @@ export function makeCampus(scene, collision) {
       mesh.setMatrixAt(i, temp.fromArray(ms, i * 16));
       mesh.setColorAt(i, col.fromArray(colors, i * 3));
     }
-    mesh.castShadow = shape !== 'sedge';
+    mesh.castShadow = shape !== 'sedge' && shape !== 'pool';
     mesh.receiveShadow = true;
     addObject(mesh, owner);
+    mesh.computeBoundingSphere();
+    detail.push({
+      mesh,
+      shape,
+      original: mesh.geometry,
+      proxy: simplified[shape],
+      bounds: mesh.boundingSphere,
+    });
   }
+  let isolation = null;
   return {
+    grass,
+    detailAt(eye, distance) {
+      const cutoff = Math.max(670, distance * 6);
+      for (const { mesh, shape, original, proxy, bounds } of detail) {
+        if (isolation && mesh.userData.place !== isolation) continue;
+        const d = eye.distanceTo(bounds.center) - bounds.radius;
+        mesh.visible = d < cutoff && (shape !== 'sedge' || d < 105);
+        if (proxy) mesh.geometry = d > 125 ? proxy : original;
+      }
+    },
+    lighting(dusk) {
+      lantern.color.setScalar(dusk ? 6 : 1);
+      glow.color.setScalar(dusk ? 2.6 : 1.05);
+      pool.visible = !!dusk;
+    },
     ground,
     terrain,
     grainMap,
@@ -955,6 +1023,7 @@ export function makeCampus(scene, collision) {
     canalPath,
     selectable,
     isolate(place) {
+      isolation = place;
       for (const item of objects) item.mesh.visible = !place || place === item.place;
     },
   };

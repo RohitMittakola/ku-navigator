@@ -28,8 +28,28 @@ export function accounts(send, connect) {
     $('#loginError').textContent = '';
     (on ? request : login).elements.id.focus();
   }
-  $('#register').onclick = () => form(true);
-  $('#backLogin').onclick = () => form(false);
+  const loginTip = $('#loginTip');
+  const defaultTip = loginTip.textContent;
+  const localPreview = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const demoId = /^demo([1-9]\d{0,4})$/i;
+  const directDemo = (number) => localPreview ? number.length <= 4 : ['1', '2'].includes(number);
+  function setLoginId(id) {
+    login.elements.id.value = id;
+    const demo = demoId.exec(id.trim());
+    loginTip.textContent = demo && !directDemo(demo[1])
+      ? 'Demo IDs need browser approval. Tap Request access, then send your code privately to Rohit.'
+      : defaultTip;
+  }
+  login.elements.id.oninput = () => setLoginId(login.elements.id.value);
+  $('#register').onclick = () => {
+    choose.value = login.elements.id.value.trim().toLowerCase();
+    choose.oninput();
+    form(true);
+  };
+  $('#backLogin').onclick = () => {
+    setLoginId(choose.value);
+    form(false);
+  };
   $('#ownerButton').onclick = () => openOwner();
   $('#ownerProfile').onclick = () => openOwner();
   $('#refreshMembers').onclick = () => send({ type: 'admin', action: 'list' });
@@ -50,9 +70,9 @@ export function accounts(send, connect) {
   }
   const choose = request.elements.id;
   choose.oninput = () => {
-    const m = /^demo([1-9]\d{0,4})$/i.exec(choose.value.trim());
+    const m = demoId.exec(choose.value.trim());
     $('#requestTip').textContent = m
-      ? ['localhost','127.0.0.1'].includes(location.hostname) && m[1].length <= 4
+      ? directDemo(m[1])
         ? 'No request needed — sign in directly with ' + m[0].toLowerCase() + ' and password' + m[1] + '.'
         : 'Password for this ID is password' + m[1] + '. This browser will also need approval.'
       : 'Choose a password of at least 10 characters.';
@@ -74,6 +94,7 @@ export function accounts(send, connect) {
     };
   }
   function reset() {
+    loginTip.textContent = defaultTip;
     role(false);
     request.hidden = true;
     request.reset();
@@ -142,5 +163,5 @@ export function accounts(send, connect) {
       }
     }
   }
-  return { role, reset, receipt, render };
+  return { role, reset, receipt, render, setLoginId };
 }

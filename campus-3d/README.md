@@ -39,13 +39,19 @@ npm start
 
 Open [the map](http://127.0.0.1:4186/campus-3d/#friends) in two windows on this computer and sign in with different IDs. A player picks a unique campus name once and can change characters at each login. To reserve a specific name in advance, use `node server.mjs invite friend3 "Campus Name"`. An account can have one session at a time. The client attempts to resume dropped connections. Sessions end on refresh, sign-out or after 12 hours. One campus supports up to eight signed-in students.
 
-**Access note** — Use distinct IDs. For a local preview, demo IDs such as `demo1` / `password1` allow direct sign-in. The updated Vercel service requires owner approval for student accounts, including demos. Request access and send the code privately to the owner.
+**Access note** — Use distinct IDs. For a local preview, demo IDs such as `demo1` / `password1` allow direct sign-in. On Vercel, sign in as demo1 / password1 and demo2 / password2 for a separate public two-player map. These slots are shared, so avoid private conversations. Other student accounts require owner approval. Request access and send the code privately to the owner.
 
 - **Walk** with WASD, arrow keys, tap-to-walk or the stick. Hold Shift or tap Fast to run. Press Space or tap Jump. Drag to turn the camera.
 - **Friends** shows names and virtual locations. Choose **Meet** to appear next to a student. **Hangouts** opens campus spots and furnished interiors. The checked-shirt student starts at Babu Jagjeevan Ram Hostel. The student in a kurti and chunni starts at Jasmine Hostel, a fictional private hostel outside Gate 1. Its building and Room 204 are artistic additions excluded from GPS destinations.
 - **Actions** includes waving, sitting, having chai, studying, changing accessories and switching perspective. These actions are optional.
 - **Chat** is visible to everyone signed in. The server does not persist chat history or coordinates. Other players see only virtual poses and avatar names. GPS readings stay local.
 - **Join voice** asks for microphone permission and starts muted. Everyone in the call can hear unmuted participants. WebRTC sends audio directly between peers where possible. Leave voice to release the microphone. Text chat continues without it.
+
+### Campus lighting and interactions
+
+In Orbit, Walk or Fly, tap the sun to cycle through daylight, golden hour and dusk. Each player can choose a different sky. For a view down the canal, open Friends → Hangouts → Canal lookout. Try Wave or Namaste near the students on the library walk. Ambient students react locally and never occupy an online slot. Nearby friends can tap a reply on a name tag to wave back, pose, dance, clap or have chai.
+
+The outdoor renderer combines a cached sun shadow map with a smaller silhouette pass for moving students, procedural surface finishes and a reduced-resolution bloom pass. The WebGL lens uses half-float colour when supported. Map and GPS skip these postprocessing passes. Reduced motion pauses idle animation in solo exploration. The landscaping, terrace equipment, vehicles, vendors and student activity are illustrative. Parked vehicles are scenery.
 
 ### Running on a network
 

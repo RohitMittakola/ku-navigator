@@ -39,9 +39,9 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     profile = $('#chooseStudent');
   const others = new Map(),
     actors = new Map();
+  const world = hangouts(scene, campus, collision);
   let socket,
     self,
-    world,
     first = false,
     lastSent = '',
     lastPose = null,
@@ -251,15 +251,34 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     send({ type: 'chat', body: chatInput.value });
     chatInput.value = '';
   };
+  const replies = {
+    wave:'Wave back', namaste:'Namaste', dance:'Join dance', tea:'Sip chai',
+    clap:'Clap along', heart:'Send a heart', selfie:'Pose together', laugh:'Laugh along',
+  };
   function prepare(person) {
     const actor = student(scene, person.look);
     actor.root.visible = false;
-    actor.root.traverse((obj) => (obj.castShadow = false));
+    actor.root.traverse((obj) => {
+      obj.castShadow = false;
+      if (obj.isMesh && !obj.material.transparent) obj.layers.enable(2);
+    });
     actor.gesture = 'stand';
     actor.person = person;
     if (person !== self) {
       const tag = document.createElement('span');
       tag.textContent = person.name;
+      const reply = document.createElement('button');
+      reply.hidden = true;
+      reply.type = 'button';
+      reply.onclick = () => {
+        if (!actor.invite || !inWalk() || !online()) return;
+        const action=actor.invite;
+        actor.invite=null;
+        reply.hidden=true;
+        perform(action);
+      };
+      tag.append(reply);
+      actor.reply=reply;
       tag.hidden = true;
       $('#nameTags').append(tag);
       actor.tag = tag;
@@ -400,7 +419,6 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
         self = msg.self;
         access.role(msg.admin);
         call.init(self.id, msg.iceServers);
-        world ??= hangouts(scene, campus, collision);
         document.body.classList.add('signed');
         $('#myName').textContent = self.name;
         local = prepare(self);
@@ -455,6 +473,19 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
         const label = locationLabel(msg.pose);
         const changed = person.location !== label;
         person.location = label;
+        const actor=actors.get(msg.id);
+        if (actor && person.pose?.gesture !== msg.pose.gesture) {
+          const action=msg.pose.gesture;
+          if (replies[action] && self?.pose?.zone===msg.pose.zone &&
+            hypot(self.pose.x-msg.pose.x,self.pose.z-msg.pose.z)<14 && gesture!==action) {
+            actor.invite=action;
+            actor.inviteUntil=performance.now()+6000;
+            actor.reply.textContent=replies[action];
+            actor.reply.setAttribute('aria-label',replies[action]+' · '+person.name);
+          } else if (action!=='stand' || !['wave','namaste','heart','clap','laugh'].includes(actor.invite)) {
+            actor.invite=null;
+          }
+        }
         person.pose = msg.pose;
         book.track(msg.id, msg.pose);
         const now = performance.now();
@@ -539,6 +570,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       disconnect();
       if (logged) say(error || 'Disconnected · Sign in again to rejoin');
       else {
+        if (requested || msg.type === 'login') access.setLoginId(msg.id);
         if (requested) $('#register').click();
         failure(error || 'Shared campus is offline. Try again in a moment.');
       }
@@ -595,7 +627,6 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     return true;
   }
   function go(key, spawn, angle, spawnY = 0) {
-    world ??= hangouts(scene, campus, collision);
     snapCam = true;
     closePanel();
     const room = interiors[key],
@@ -651,6 +682,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
   }
   const locations = [
     ['ground', 'Sports ground'],
+    ['canal', 'Canal lookout'],
     ['tea', 'Gate 1 chai stall'],
     ['mess', 'Common Mess'],
     ['hall', 'Auditorium'],
@@ -1000,7 +1032,10 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     if (groupFov) {
       targetFov = groupFov;
     } else if (!first) {
-      const maxRange=room?(seatedAt?2.26:3.05):3.62;
+      // Leave space beside the player for a friend and the right-hand touch controls.
+      const beside = camera.aspect < .7 && !room && [...others.values()].some(({pose}) =>
+        pose?.zone === zone && hypot(pose.x - pos.x,pose.z - pos.z) < 2.6);
+      const maxRange=room?(seatedAt?2.26:3.05):beside?4.7:3.62;
       let targetRange = maxRange;
       if (!room)
         for (let d = 0.36; d < maxRange; d += 0.16) {
@@ -1067,6 +1102,9 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
         const top = innerWidth <= 780 ? 128 : 94;
         const sy = Math.round(Math.max(top, ((1 - v.y) * innerHeight) / 2));
         a.tag.hidden = false;
+        if (now>a.inviteUntil || gesture===a.invite || hypot(next.x-pos.x,next.z-pos.z)>14 ||
+            Math.abs((next.floor??0)-p.floor)>1.5) a.invite=null;
+        a.reply.hidden = !a.invite;
         if (sx !== a.tagX || sy !== a.tagY) {
           a.tagX = sx;
           a.tagY = sy;
@@ -1115,6 +1153,9 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
   return {
     get active() {
       return online();
+    },
+    get pose() {
+      return self?.pose;
     },
     get animating() {
       return gesture !== 'stand' || visibleOthers;

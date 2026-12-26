@@ -132,7 +132,9 @@ export function membership({ dir, remote, owner }) {
   }
   async function login(msg) {
     const { id, password } = msg;
-    const error = 'Check your ID and password and use the browser you registered with.';
+    const error = remote && typeof id === 'string' && anyDemo.test(id)
+      ? 'Check your demo password and use the approved browser. If this ID is already in use, contact Rohit.'
+      : 'Check your ID and password and use the browser you registered with.';
     if (
       typeof id !== 'string' ||
       !idPattern.test(id) ||

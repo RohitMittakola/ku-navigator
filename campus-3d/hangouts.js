@@ -1,7 +1,8 @@
+import { court, finish } from './surfaces.js';
 import { makeHall } from './halls.js';
 import { at } from './reunion.mjs';
 export { doors } from './reunion.mjs';
-import { node, box, tube, oval, label } from './student.js';
+import { node, box, tube, oval, label, batch } from './student.js';
 import { chai, makeRoom } from './sets.js';
 import { floorHeight } from './interiors.js';
 
@@ -59,8 +60,45 @@ export function hangouts(scene, campus, collision) {
     for (let j = 0; j < 4; j++) {
       const x = side * (4 + j * 2);
       tube(h, x, 0.36, 7.66, 0.81, 0.72, 0.81, 0xa45136);
-      oval(h, x, 1.1, 7.66, 1.18, 1.4, 1.16, 0x55894a);
+      tube(h, x, 0.675, 7.66, 0.88, 0.105, 0.88, 0xc56c48);
+      for (let k = 0; k < 17; k++) {
+        const a = k * 2.39996 + j;
+        const leaf = oval(
+          h,
+          x + 0.25 * Math.sin(a),
+          1.06 + 0.14 * Math.cos(k * 5),
+          7.66 + 0.25 * Math.cos(a),
+          0.19,
+          0.91,
+          0.14,
+          [0x377442, 0x86a942, 0x2b5536, 0x659346][k % 4],
+        );
+        leaf.rotation.set(0.35 + 0.51 * Math.sin(a), a, 0, 'YXZ');
+        if (k % 4 === 0)
+          oval(
+            h,
+            x + 0.34 * Math.sin(a),
+            1.43 + 0.11 * Math.cos(k),
+            7.66 + 0.34 * Math.cos(a),
+            0.135,
+            0.14,
+            0.14,
+            j % 2 ? 0xed8345 : 0xe65e75,
+          );
+      }
     }
+  for (const s of [-1, 1]) {
+    box(h, s * 0.16, 1.76, 5.76, 0.038, 0.59, 0.052, 0xf2d1ac);
+    for (let k = 0; k < 4; k++) {
+      const x = s * (k + 1) * 2.52;
+      for (let n = -2; n <= 2; n++) box(h, x + n * 0.31, 2.24, 5.72, 0.022, 1.86, 0.032, 0x485256);
+      box(h, x, 2.41, 5.71, 1.58, 0.042, 0.03, 0xe1c3a2);
+    }
+  }
+  const wall = batch(h, 'jasmine-front');
+  wall.material = wall.material.clone();
+  finish(wall.material, campus.noiseMap);
+  court(h, campus.noiseMap, 0, 13, 0, 23.5, 12);
   return {
     group,
     height,
