@@ -4,6 +4,7 @@ import { readFileSync, existsSync, createReadStream, statSync } from 'node:fs';
 import { resolve, join, extname } from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
 import { membership, secret, Denied, normalize } from './membership.mjs';
+import { momentAt, moments } from './reunion.mjs';
 
 const cloud = !!process.env.VERCEL;
 const base = import.meta.dirname;
@@ -112,6 +113,29 @@ server.on('upgrade', (req, socket, head) => {
 });
 const room = new Map(),
   limit = 8;
+// Each slot maps to a distinct landing spot, even when everyone travels at once.
+function freeSlot() {
+  const taken = new Set([...room.values()].map((ws) => ws.person.slot));
+  let slot = 0;
+  while (taken.has(slot)) slot++;
+  return slot;
+}
+function groupAt(key) {
+  return [...room.values()].filter((w) => w.moment === key).map((w) => w.person.id);
+}
+function changeMoment(ws, key) {
+  const previous = ws.moment;
+  if (previous === key) return;
+  ws.moment = key;
+  for (const stop of [previous, key]) {
+    if (stop) broadcast({ type: 'reunion', stop, ids: groupAt(stop) });
+  }
+}
+function leave(ws) {
+  if (!ws.person || !room.delete(ws.person.id)) return;
+  changeMoment(ws, null);
+  broadcast({ type: 'leave', id: ws.person.id });
+}
 const zones = new Set([
   'campus',
   'dorm',
@@ -138,6 +162,7 @@ function reject(ws, msg) {
 }
 const attempts = new Map();
 let checking = 0;
+const waiting = [];
 function over(key, limit) {
   const now = Date.now();
   if (!attempts.has(key) || now > attempts.get(key).until)
@@ -171,11 +196,16 @@ function readTicket(token) {
 }
 const connected = (id) => [...room.values()].find((p) => p.account === id);
 async function login(ws, msg) {
-  if (checking >= 3 || over('ip:' + ws.ip, 36) || over('id:' + String(msg.id).slice(0, 32), 9))
+  const resume = msg.type === 'resume' ? readTicket(msg.ticket) : null;
+  const account = resume?.id ?? msg.id;
+  if (waiting.length >= limit || over('ip:' + ws.ip, 36) || over('id:' + String(account).slice(0, 32), 9))
     return reject(ws, 'Too many attempts. Try again in a minute.');
   ws.status = 'checking';
-  checking++;
+  // Keep the memory cost of password checks bounded while a whole class signs in together.
+  if (checking < 3) checking++;
+  else await new Promise((resolve) => waiting.push(resolve));
   try {
+    if (ws.readyState !== WebSocket.OPEN) return;
     if (msg.type === 'request') {
       if (over('request:' + ws.ip, 5)) return reject(ws, 'Please wait a minute before requesting again.');
       const code = await members.request(msg);
@@ -183,7 +213,6 @@ async function login(ws, msg) {
       ws.close(1000);
       return;
     }
-    const resume = msg.type === 'resume' ? readTicket(msg.ticket) : null;
     const user = resume ? await members.recover(resume) : await members.login(msg);
     if (ws.readyState !== WebSocket.OPEN) return;
     if (connected(user.id) && connected(user.id).session !== resume?.session)
@@ -198,7 +227,8 @@ async function login(ws, msg) {
     }
     send(ws, { type: 'verified', name: user.name, ...(user.admin ? { admin: true } : {}) });
   } finally {
-    checking--;
+    if (waiting.length) waiting.shift()();
+    else checking--;
   }
 }
 async function joinRoom(ws, msg) {
@@ -219,17 +249,20 @@ async function joinRoom(ws, msg) {
   if (old) {
     if (ws.session !== old.session) return reject(ws, 'This student ID is already online.');
     old.close(4001);
-    room.delete(old.person.id);
-    broadcast({ type: 'leave', id: old.person.id });
+    leave(old);
   }
   if (room.size >= limit) return reject(ws, 'Campus is full. Try again shortly.');
   clearTimeout(ws.deadline);
   ws.status = 'live';
-  ws.person = { id: randomUUID(), name: user.name, look: msg.look, voice: false, muted: true, pose: null };
+  ws.person = {
+    id: randomUUID(), slot: freeSlot(), name: user.name, look: msg.look,
+    voice: false, muted: true, pose: null,
+  };
   send(ws, {
     type: 'welcome',
     self: ws.person,
     others: [...room.values()].map((w) => w.person),
+    groups: Object.fromEntries(moments.map(({ key }) => [key, groupAt(key)])),
     iceServers,
     admin: !!user.admin,
     ticket: resumeTicket(ws),
@@ -268,12 +301,15 @@ function handle(ws, msg) {
       (zone === 'campus'
         ? x < -980 || x > 1060 || z < -1130 || z > 575
         : Math.abs(x) > 13 || Math.abs(z) > 13) ||
-      !['stand', 'wave', 'tea', 'sit', 'study', 'dance', 'crouch', 'namaste', 'salute', 'clap', 'selfie', 'laugh', 'heart'].includes(gesture)
+      !['stand', 'wave', 'tea', 'sit', 'study', 'dance', 'crouch', 'namaste', 'salute', 'clap', 'selfie', 'laugh', 'heart','stretch','phone','read','type'].includes(gesture)
     )
       return;
     const item = ['bag', 'book', 'pen'].includes(msg.item) ? msg.item : '';
-    p.pose = { zone, x, z, yaw, jump, gesture, item };
+    const floor = zone === 'informatics' && Number.isFinite(msg.floor) && msg.floor >= 0 && msg.floor <= 4.2
+      ? msg.floor : 0;
+    p.pose = { zone, x, z, yaw, jump, gesture, item, floor };
     broadcast({ type: 'move', id: p.id, pose: p.pose }, ws);
+    changeMoment(ws, momentAt(p.pose));
   } else if (msg.type === 'chat') {
     const body = normalize(msg.body);
     if (!body || body.length > 240 || Date.now() - ws.lastChat < 400) return;
@@ -339,7 +375,7 @@ sockets.on('connection', (ws, req) => {
   ws.on('close', (code, reason) => {
     clearTimeout(ws.deadline);
     if (ws.account) console.log('ws close', ws.account, code, String(reason || ''));
-    if (ws.person && room.delete(ws.person.id)) broadcast({ type: 'leave', id: ws.person.id });
+    leave(ws);
   });
 });
 setInterval(() => {

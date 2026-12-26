@@ -6,7 +6,8 @@ const {
 } = JSON.parse(readFileSync('package.json', 'utf8'));
 mkdirSync(target + '/api', { recursive: true });
 mkdirSync(target + '/public', { recursive: true });
-for (const name of ['server.mjs', 'membership.mjs']) copyFileSync(name, target + '/' + name);
+for (const name of ['server.mjs', 'membership.mjs', 'reunion.mjs', 'places.js'])
+  copyFileSync(name, target + '/' + name);
 writeFileSync(target + '/api/live.js', "export {default} from '../server.mjs';\n");
 writeFileSync(
   target + '/public/index.html',

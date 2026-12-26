@@ -1,4 +1,6 @@
+import {availableSeat,seatControl} from './seating.js';
 import { accounts } from './accounts.js';
+import { batchBook } from './batch-book.js';
 import * as T from 'three';
 import { student } from './student.js';
 import { doors, hangouts, interiors } from './hangouts.js';
@@ -102,10 +104,12 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     $('#friends b').hidden = !unread;
     $('#friends b').textContent = unread;
     $('#friends').setAttribute('aria-expanded', String(!panel.hidden));
+    $('#bookButton').setAttribute('aria-expanded', String(!panel.hidden && tab === 'batchBook'));
   }
   function openTab(name) {
     tab = name;
     panel.hidden = false;
+    panel.scrollTop = 0;
     $('#actionsMenu').hidden = true;
     for (const button of document.querySelectorAll('#socialTabs button')) {
       const match = button.dataset.tab === tab;
@@ -125,6 +129,14 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
   }
   for (const b of document.querySelectorAll('#socialTabs button')) b.onclick = () => openTab(b.dataset.tab);
   $('#social .dismissSocial').onclick = closePanel;
+  $('#bookButton').onclick = () => {
+    if (!panel.hidden && tab === 'batchBook') closePanel();
+    else {
+      openTab('batchBook');
+      if ($('#bookButton').classList.contains('invited'))
+        $('#bookPages .invite')?.scrollIntoView({ block: 'nearest' });
+    }
+  };
   $('#signIn .dismissSocial').onclick = () => dialog.close();
   $('#friends').onclick = () => {
     if (!self) {
@@ -180,7 +192,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       const meet = document.createElement('button');
       meet.textContent = 'Meet';
       meet.disabled = !p;
-      meet.onclick = () => meetFriend(person.pose, person.actorRef?.floorY ?? 0);
+      meet.onclick = () => meetFriend(person.pose, person.pose?.floor ?? 0);
       row.append(meet);
       $('#roster').append(row);
     }
@@ -204,6 +216,28 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     }
   }
   const chatInput = $('#chatForm input');
+  const book = batchBook({
+    visit: go,
+    act: (action) => perform(action, true),
+    say,
+    photo() {
+      // A photo should include the local student even when playing in first person.
+      const restoreFirst = first;
+      first = false;
+      snapCam = true;
+      try {
+        savePhoto();
+      } finally {
+        first = restoreFirst;
+        if (first) travel.draw();
+      }
+    },
+    ask(question) {
+      openTab('talk');
+      if (!chatInput.value.trim()) chatInput.value = question;
+      chatInput.focus();
+    },
+  });
   chatInput.onfocus = () => {
     travel.stop();
     travel.kick();
@@ -261,6 +295,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     ticket = '';
     attempt = 0;
     access.reset();
+    book.end();
     call.leave();
     if (socket) {
       const old = socket;
@@ -283,6 +318,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     snapCam = true;
     visibleOthers = false;
     $('#messages').replaceChildren();
+    chatInput.value = '';
     $('#myName').textContent = '';
     document.body.classList.remove('signed');
     $('#moves').hidden = true;
@@ -369,6 +405,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
         $('#myName').textContent = self.name;
         local = prepare(self);
         msg.others.forEach(add);
+        book.start(self, others, lastID, msg.groups);
         if (dialog.open) dialog.close();
         showRoster();
         if (previous) {
@@ -394,12 +431,16 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
         );
         break;
       }
+      case 'reunion':
+        book.update(msg.stop, msg.ids);
+        break;
       case 'arrive':
         add(msg.person);
         showRoster();
         say(msg.person.name + ' joined campus');
         break;
       case 'leave':
+        book.track(msg.id, null);
         forget(msg.id);
         showRoster();
         break;
@@ -411,9 +452,11 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       case 'move': {
         const person = others.get(msg.id);
         if (!person) break;
-        const prev = person.pose;
-        const changed = !prev || locationLabel(prev) !== locationLabel(msg.pose);
+        const label = locationLabel(msg.pose);
+        const changed = person.location !== label;
+        person.location = label;
         person.pose = msg.pose;
+        book.track(msg.id, msg.pose);
         const now = performance.now();
         const buf = (person.buffer ??= []);
         const last = buf[buf.length - 1]?.pose;
@@ -527,6 +570,30 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     dorm: 'Babu Hostel · Room 107 & courtyard evenings',
     private: 'Jasmine Hostel · Room 204 & hostel nights',
   };
+  // Everyone builds the same landing grid, even when all eight arrive in the same frame.
+  function landing(zone, at, yaw, obstacles, floor = 0) {
+    if (!self) return at;
+    const [x, z] = obstacles.landing(at[0], at[1], floor);
+    const choices = [];
+    for (const depth of [0, -1.15, 1.15, -2.3, 2.3]) {
+      for (const side of [0, -1.1, 1.1, -2.2, 2.2]) {
+        const u = x + side * cos(yaw) + depth * sin(yaw);
+        const v = z - side * sin(yaw) + depth * cos(yaw);
+        if (obstacles.clear(u, v, floor) && obstacles.clear((u + x) / 2, (v + z) / 2, floor))
+          choices.push([u, v]);
+      }
+    }
+    const index = self.slot ?? others.size;
+    const ordered = choices.slice(index).concat(choices.slice(0, index));
+    return ordered.find(([u, v]) => unoccupied(zone, u, v, floor)) || ordered[0] || at;
+  }
+  function unoccupied(zone, x, z, floor) {
+    for (const { pose: p } of others.values()) {
+      if (p?.zone === zone && Math.abs((p.floor || 0) - floor) < 1 && hypot(x - p.x, z - p.z) < 0.85)
+        return false;
+    }
+    return true;
+  }
   function go(key, spawn, angle, spawnY = 0) {
     world ??= hangouts(scene, campus, collision);
     snapCam = true;
@@ -534,7 +601,8 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     const room = interiors[key],
       dest = room ? room[1] : key.replace(/Door$/, '');
     const portal = doors[dest],
-      loc = !room && spawn ? [...spawn, angle] : portal;
+      loc = room ? portal : spawn ? [...spawn, angle]
+        : [...landing('campus', portal, portal[2], collision), portal[2]];
     walk({ privateGate: 'gate1', tea: 'gate1', hall: 'auditorium' }[dest] || dest, loc);
     if (room) {
       const at = spawn || [
@@ -553,7 +621,8 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
                 ? 2.04
                 : 3.46,
       ];
-      travel.enterRoom(world.room(key), at, angle, spawnY);
+      const interior = world.room(key);
+      travel.enterRoom(interior, spawn || landing(key, at, 0, interior.collision), angle, spawnY);
     }
     if (!spawn && memories[key]) say(memories[key]);
   }
@@ -564,18 +633,21 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       obstacles = inside ? targetRoom.collision : collision,
       py = inside ? (floor || (targetRoom.height?.(p.x, p.z, 0) ?? 0)) : 0;
     // Stand beside the other student so their body is visible in the follow camera.
-    for (const d of [innerWidth < 550 ? 1 : 1.48, 0.92, 0.7])
-      for (const turn of [PI / 2, -PI / 2, 1, -1, 2, -2, 0, PI]) {
+    const turns = [PI / 2, -PI / 2, 0.68, -0.68, 2.46, -2.46, 0, PI];
+    const start = self.slot || 0;
+    for (const d of [innerWidth < 550 ? 1.25 : 1.48, 1.95, 0.92, 2.45])
+      for (const turn of turns.slice(start).concat(turns.slice(0, start))) {
         const a = p.yaw + turn,
           x = p.x + sin(a) * d,
           z = p.z + cos(a) * d;
         const fy = inside ? (targetRoom.height?.(x, z, py) ?? 0) : 0;
         if (Math.abs(fy - py) > 0.45) continue;
+        if (!unoccupied(p.zone, x, z, fy)) continue;
         if (!obstacles.clear(x, z, fy) || !obstacles.clear((x + p.x) / 2, (z + p.z) / 2, py)) continue;
         go(inside ? p.zone : 'campus', [x, z], first ? a : p.yaw + PI, fy);
         return;
       }
-    go(inside ? p.zone : 'campus', [p.x, p.z], p.yaw, py);
+    go(p.zone, landing(p.zone, [p.x, p.z], p.yaw, obstacles, py), p.yaw, py);
   }
   const locations = [
     ['ground', 'Sports ground'],
@@ -629,7 +701,20 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     travel.draw();
     travel.kick();
   };
+  let nearbySeat, seatedAt, offsetX=0,offsetZ=0, lowering=0, gait=0, stride=0;
+  $('#useSeat').onclick=()=>{
+    if(seatedAt){stand()}
+    else if(nearbySeat){
+      travel.stop();
+      stand();
+      seatedAt=nearbySeat;
+      travel.face(seatedAt.heading);
+      gesture=seatedAt.action;
+    }
+    closePanel();travel.draw();travel.kick();
+  };
   const stand = () => {
+    seatedAt=null;
     if (gesture === 'crouch') $('#duck').setAttribute('aria-pressed', 'false');
     gesture = 'stand';
     until = 0;
@@ -646,16 +731,21 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     travel.draw();
     say(['Hands free', 'Backpack on', 'Carrying a book', 'Carrying a pen'][item]);
   };
-  for (const b of document.querySelectorAll('[data-action]'))
-    b.onclick = () => {
-      travel.stop();
-      stand();
-      gesture = b.dataset.action;
-      until = gesture === 'wave' ? performance.now() + 2700 : 0;
-      closePanel();
-      travel.kick();
-    };
-  $('#snapPhoto').onclick = () => {
+  function perform(action, fromBook = false) {
+    travel.stop();
+    stand();
+    if(nearbySeat&&['sit','study'].includes(action))return $('#useSeat').click();
+    gesture = action;
+    const duration={wave:2700,stretch:5300,namaste:2800,salute:2400,laugh:3600,clap:4400,heart:3200}[gesture];
+    // Keep a book pose long enough for classmates to travel here and join.
+    until = duration && !fromBook ? performance.now() + duration : 0;
+    closePanel();
+    travel.draw();
+    travel.kick();
+  }
+  for (const b of document.querySelectorAll('[data-action]')) b.onclick = () => perform(b.dataset.action);
+  $('#snapPhoto').onclick = savePhoto;
+  function savePhoto() {
     closePanel();
     travel.draw();
     const c = document.querySelector('#map canvas');
@@ -665,7 +755,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     link.href = c.toDataURL('image/png');
     link.click();
     say('Saved campus memory photo');
-  };
+  }
   function nearby(pos, room) {
     const action = $('#enterRoom');
     let dest, second;
@@ -722,6 +812,12 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     }
     const oldest = buf[0].t,
       newest = buf[buf.length - 1].t;
+    // Idle players stop sending poses. Settle on their final position without extrapolating forever.
+    if (performance.now() - newest > 250) {
+      buf.splice(0, buf.length - 1);
+      person.playhead = newest;
+      return buf[0].pose;
+    }
     const delay = clamp(85 + jitterMs * 1.35 + Math.max(0, pingMs - 100) * 0.15, 85, 220);
     const target = newest - delay;
     let head = (person.playhead ?? target) + dt * 1000;
@@ -759,9 +855,10 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       z: p0.z + (p1.z - p0.z) * u,
       yaw: p0.yaw + dyaw * u,
       jump: p0.jump + (p1.jump - p0.jump) * u,
+      floor: (p0.floor || 0) + ((p1.floor || 0) - (p0.floor || 0)) * u,
     };
   }
-  function poseActor(a, p, parent, time, dt, mine) {
+  function poseActor(a, p, parent, time, dt, mine, boosting = false) {
     const root = a.root;
     const snap =
       root.parent !== parent || a.zone !== p.zone || hypot(root.position.x - p.x, root.position.z - p.z) > 6;
@@ -772,14 +869,11 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       dz = (p.z - root.position.z) * mix;
     root.position.x += dx;
     root.position.z += dz;
-    if (snap) a.floorY = 0;
     a.jump = (a.jump || 0) + (p.jump - (a.jump || 0)) * mix;
     const baseY =
       p.zone === 'campus'
         ? world.height(root.position.x, root.position.z)
-        : (world.room(p.zone)?.height?.(root.position.x, root.position.z, a.floorY ?? 0) ?? 0);
-    a.floorY = baseY;
-    if (a.person) a.person.actorRef = a;
+        : (p.floor ?? 0);
     root.position.y = baseY + a.jump;
     root.rotation.y += atan2(sin(p.yaw - root.rotation.y), cos(p.yaw - root.rotation.y)) * mix;
     if (a.item !== p.item) {
@@ -801,8 +895,54 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       a.speed = (a.speed || 0) + (rawSpeed - (a.speed || 0)) * (1 - Math.exp(-dt * 15));
       if (a.speed > 0.2) step = a.speed * dt;
     }
-    a.tick(time, step, a.jump);
+    if(mine){
+      const moving=!seatedAt&&!snap&&!a.jump&&step>0;
+      gait+=moving?Math.min(step,.45)*(boosting?3.25:4.5):0;
+      stride+=((moving?1:0)-stride)*(1-Math.exp(-dt*12));
+    }
+    a.tick(time,snap||['study','sit','type'].includes(p.gesture)?0:step,a.jump);
     root.visible = true;
+  }
+  // Keep a matching group in the shot. In the classroom and lab the row starts
+  // against the back wall, so look towards the students from above the desks.
+  function groupShot(camera, p, room, yaw, pitch, groundY, baseFov) {
+    if (first || p.gesture === 'stand' || !book.gathering.length) return false;
+    let left = 0, right = 0, near = 0, far = 0;
+    const faceGroup = room || p.gesture === 'dance' || p.gesture === 'selfie';
+    const angle = yaw + (faceGroup ? PI : 0);
+    const s = sin(angle), c = cos(angle);
+    for (const id of book.gathering) {
+      const other = others.get(id)?.pose;
+      if (other?.zone !== p.zone || other.gesture !== p.gesture) continue;
+      const dx = other.x - p.x, dz = other.z - p.z;
+      if (hypot(dx, dz) > 7) continue;
+      const side = dx * c - dz * s, depth = dx * s + dz * c;
+      left = Math.min(left, side);
+      right = Math.max(right, side);
+      near = Math.max(near, depth);
+      far = Math.min(far, depth);
+    }
+    if (right - left + near - far < 0.1) return false;
+    const mid = (right + left) / 2;
+    const x = p.x + mid * c, z = p.z - mid * s;
+    const span = ((right - left) / 2 + 0.85) / camera.aspect;
+    const distance = Math.min(9, Math.max(4.15, span / Math.tan(baseFov * PI / 360)));
+    let range = near + distance;
+    if (room) {
+      while (range > near && (Math.abs(x + s * range) > room.w - 0.32 ||
+        Math.abs(z + c * range) > room.d - 0.32)) range -= 0.15;
+    } else {
+      for (let d = near + 0.4; d < range; d += 0.2) {
+        if (collision.clear(x + s * d, z + c * d)) continue;
+        range = d - 0.2;
+        break;
+      }
+    }
+    if (range < near + 1.3) return false;
+    const rise = clamp(range * (0.32 - pitch), 0.4, room ? 2.3 : 4);
+    camera.position.set(x + s * range, groundY + 1.1 + rise, z + c * range);
+    camera.lookAt(x + s * (far + near) / 2, groundY + 1.1, z + c * (far + near) / 2);
+    return clamp(Math.atan(Math.max(span, 1.7) / (range - near)) * 360 / PI, baseFov, 112);
   }
   function render(camera, pos, room, yaw, pitch, jump, groundY, heading, boosting = false, aimYaw = yaw) {
     const now = performance.now(),
@@ -811,12 +951,24 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     if (until && now >= until) stand();
     const zone = room?.id || 'campus',
       parent = room?.scene || scene;
-    const facing = (first ? aimYaw : heading) + PI;
+    nearbySeat=jump>0?null:availableSeat(room,pos,groundY,others);
+    seatControl(nearbySeat,seatedAt);
+    if(snapCam)offsetX=offsetZ=lowering=stride=0;
+    // The collision capsule stays in the aisle during a seated interaction.
+    const settle=1-Math.exp(-dt*10);
+    offsetX+=((seatedAt?seatedAt.x-pos.x:0)-offsetX)*settle;
+    offsetZ+=((seatedAt?seatedAt.z-pos.z:0)-offsetZ)*settle;
+    if(Math.abs(offsetX)+Math.abs(offsetZ)>.0005){
+      pos={x:pos.x+offsetX,z:pos.z+offsetZ};
+      camera.position.x=pos.x;camera.position.z=pos.z;
+    }
+    const facing=(seatedAt?.heading??(first?aimYaw:heading))+PI;
     const p = {
       x: round3(pos.x),
       z: round3(pos.z),
       yaw: round3(atan2(sin(facing), cos(facing))),
       jump: round3(jump),
+      floor: room?.height ? round3(groundY) : 0,
       gesture,
       zone,
       item: accessories[item],
@@ -831,6 +983,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     if (urgent || now >= nextSend) {
       const value = JSON.stringify(p);
       if (value !== lastSent && send({ type: 'move', ...p })) {
+        book.track(self.id, p);
         lastSent = value;
         lastPose = p;
         nextSend = now + 50;
@@ -838,12 +991,16 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     }
     nearby(pos, room);
     if (room) room.fan.rotation.y = now * 0.003;
-    poseActor(local, p, parent, now, dt, true);
-    const seated = gesture === 'sit' || gesture === 'study' || gesture === 'crouch';
+    poseActor(local, p, parent, now, dt, true, boosting);
+    const seated=['sit','study','type','crouch'].includes(gesture);
+    lowering+=((seated?1:0)-lowering)*settle;
     const baseFov = camera.aspect < 0.8 ? 81 : 65;
     let targetFov = baseFov + (boosting && !first ? 4.5 : 0);
-    if (!first) {
-      const maxRange = room ? 3.18 : 4.12;
+    const groupFov = groupShot(camera, p, room, yaw, pitch, groundY, baseFov);
+    if (groupFov) {
+      targetFov = groupFov;
+    } else if (!first) {
+      const maxRange=room?(seatedAt?2.26:3.05):3.62;
       let targetRange = maxRange;
       if (!room)
         for (let d = 0.36; d < maxRange; d += 0.16) {
@@ -862,10 +1019,10 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       const x = bound(pos.x + sin(yaw) * camRange, room?.w),
         z = bound(pos.z + cos(yaw) * camRange, room?.d);
       const dist = hypot(pos.x - x, pos.z - z);
-      const target = groundY + (seated ? 0.87 : 1.16) + jump * 0.63;
+      const target = groundY + (1.11-.28*lowering) + jump*.57;
       if (dist > 0.82) {
         // Widen the view gently near walls instead of zooming into the student's back.
-        targetFov = Math.max(baseFov, Math.min(96, (2 * Math.atan(1.4 / dist) * 180) / PI));
+        targetFov = Math.max(targetFov, Math.min(96, (2 * Math.atan(1.2 / dist) * 180) / PI));
         camera.position.set(
           x,
           clamp(target + dist * (0.32 - pitch), groundY + 0.26, groundY + (room ? 3.46 : 7)),
@@ -880,7 +1037,11 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     } else {
       camFov += (targetFov - camFov) * (1 - Math.exp(-dt * 14));
     }
-    if (!local.root.visible) camera.position.y += jump - (seated ? 0.4 : 0);
+    if (!local.root.visible){
+      const sway=matchMedia('(prefers-reduced-motion: reduce)').matches?0:stride;
+      camera.position.y=groundY+(self.look==='kurti'?1.56:1.66)+jump-.37*lowering+.024*Math.sin(gait*2)*sway;
+      camera.translateX(.016*Math.cos(gait)*sway);
+    }
     if (Math.abs(camera.fov - camFov) > 0.05) {
       camera.fov = camFov;
       camera.updateProjectionMatrix();
@@ -898,7 +1059,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
       visibleOthers = true;
       poseActor(a, sampleRemote(a, dt), parent, now, dt, false);
       v.copy(a.root.position);
-      v.y += next.gesture === 'sit' || next.gesture === 'study' ? 1.88 : 2.19;
+      v.y += ['sit','study','type','crouch'].includes(next.gesture)?1.53:1.94;
       if (v.distanceTo(camera.position) > 43) continue;
       v.project(camera);
       if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && Math.abs(v.z) < 1) {
@@ -921,9 +1082,11 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
     if (world) world.group.visible = !solo;
     if (!walking) {
       $('#actionsMenu').hidden = true;
-      if (self?.pose && (self.pose.jump || self.pose.gesture === 'wave')) {
+      if (self?.pose && (self.pose.jump || self.pose.gesture !== 'stand')) {
+        stand();
         self.pose = { ...self.pose, jump: 0, gesture: 'stand' };
         send({ type: 'move', ...self.pose });
+        book.track(self.id, self.pose);
       }
     }
     visibleOthers = false;
@@ -944,7 +1107,7 @@ export function community({ scene, travel, campus, collision, walk, refresh }) {
   function resume() {
     const p = self?.pose;
     if (!p) return false;
-    go(p.zone, [p.x, p.z], travel.yaw);
+    go(p.zone, [p.x, p.z], travel.yaw, p.floor);
 
     travel.draw();
     return true;

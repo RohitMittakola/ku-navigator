@@ -52,7 +52,7 @@ export function accounts(send, connect) {
   choose.oninput = () => {
     const m = /^demo([1-9]\d{0,4})$/i.exec(choose.value.trim());
     $('#requestTip').textContent = m
-      ? m[1].length <= 4
+      ? ['localhost','127.0.0.1'].includes(location.hostname) && m[1].length <= 4
         ? 'No request needed — sign in directly with ' + m[0].toLowerCase() + ' and password' + m[1] + '.'
         : 'Password for this ID is password' + m[1] + '. This browser will also need approval.'
       : 'Choose a password of at least 10 characters.';

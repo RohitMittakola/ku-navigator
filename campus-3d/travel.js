@@ -96,13 +96,14 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     floorY = 0,
     jump = 0,
     velocity = 0,
+    driftX=0,driftZ=0,
     lastDraw = 0;
   const obstacles = () => room?.collision || collision;
   const height = (x, z, y = floorY) => (room ? room.height?.(x, z, y) ?? 0 : floorHeight(x, z, campus.terrain));
   function jumpNow() {
     if (mode !== 'walk' || jump > 0 || velocity || !shared?.active || document.querySelector('dialog[open]'))
       return;
-    velocity = 5.3;
+    velocity = 4.05;
     shared.stand();
     kick();
   }
@@ -429,6 +430,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     drag = null;
     glance = tilt = 0;
     joySprint = boosting = altFreeLook = false;
+    driftX=driftZ=0;
     axes.side = axes.ahead = axes.lift = 0;
     knob.style.transform = '';
     stick.classList.remove('held', 'sprinting');
@@ -576,9 +578,9 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       glance *= decay;
       tilt *= decay;
       if (Math.abs(glance) + Math.abs(tilt) < 0.001) glance = tilt = 0;
-      draw();
     }
-    if (!ahead && !side && !lift && !goal.visible && !velocity && !jump) {
+    const coasting=following()&&hypot(driftX,driftZ)>.03;
+    if (!ahead && !side && !lift && !goal.visible && !velocity && !jump&&!coasting) {
       boosting = false;
       if (!flying && shared?.active) {
         if (shared.animating || time - lastDraw > 45) draw();
@@ -598,7 +600,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
     if (following() && goal.visible) yaw = Math.atan2(pos.x - goal.position.x, pos.z - goal.position.z);
     const boost = fast || joySprint || held('ShiftLeft', 'ShiftRight');
     boosting = !flying && boost && !!(ahead || side || goal.visible);
-    const speed = flying ? (boost ? 64 : 18) : boost ? 7.8 : 2.65;
+    const speed = flying ? (boost ? 64 : 18) : following() ? (boost ? 5.65 : 1.86) : (boost ? 7.8 : 2.65);
     const step = (speed * dt) / Math.max(1, hypot(side, ahead, flying ? lift : 0));
     let dx = (side * cos(yaw) - ahead * sin(yaw)) * step;
     let dz = (-side * sin(yaw) - ahead * cos(yaw)) * step;
@@ -614,6 +616,12 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       }
       dx = vx * Math.min(step / distance, 1);
       dz = vz * Math.min(step / distance, 1);
+    }
+    if(following()&&!goal.visible){
+      // Ease into a stride, brake faster on release and keep momentum while airborne.
+      const response=1-Math.exp(-dt*(jump>.04?4.4:(!ahead&&!side)?17:boost?6.8:10.5));
+      driftX+=(dx/dt-driftX)*response;driftZ+=(dz/dt-driftZ)*response;
+      dx=driftX*dt;dz=driftZ*dt;
     }
     if (following() && hypot(dx, dz) > 0.0005) {
       const targetHeading = Math.atan2(-dx, -dz);
@@ -700,6 +708,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
         $('#quickView').click();
         return;
       }
+      if(e.code==='KeyR'&&!$('#useSeat').hidden){e.preventDefault();$('#useSeat').click();return}
       if (e.code === 'KeyF') {
         const portal = $('#enterRoom:not([hidden]), #leaveRoom:not([hidden])');
         if (portal) {
@@ -844,6 +853,7 @@ export function makeTravel(canvas, collision, campus, paint, dismiss, scene) {
       jump = velocity = 0;
       mode = '';
     },
+    face(angle){yaw=bodyHeading=angle; pitch=glance=tilt=0;},
     north() {
       yaw = 0;
       bodyHeading = 0;

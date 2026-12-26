@@ -1,0 +1,115 @@
+#socialBar #bookButton {
+  background: #fff9e9;
+  border: 1px solid #fff;
+  gap: 6px;
+  font-size: 13px;
+  padding: 8px 12px;
+}
+#socialBar #bookButton.invited,
+#socialBar #bookButton[aria-expanded=true] {
+  background: var(--pine);
+  color: #ffda85;
+}
+#socialTabs button[data-tab="spots"] { flex: 1.35 }
+#socialTabs button[data-tab="talk"],
+#socialTabs button[data-tab="batchBook"] { flex: .8 }
+.bookCover {
+  background: var(--pine);
+  border-radius: 13px;
+  padding: 15px 16px;
+  color: #fff6dc;
+  margin-bottom: 10px;
+  outline: 1px solid #ffdc8c65;
+  outline-offset: -5px;
+}
+.bookCover .kicker { color: #ffda85; font-size: 10px }
+.bookCover strong { font: bold 26px/1.45 Georgia, serif }
+#stampCount { font-size: 12px; font-weight: 650 }
+#bookPages { display: grid; gap: 8px; margin: 12px 0 }
+#bookPages article {
+  background: #f4f1e6;
+  border: 1px solid #e9e3d3;
+  border-radius: 12px;
+  overflow: hidden;
+  --inkStamp: #716f5c;
+}
+#bookPages .stamped { background: #eaf3e7; --inkStamp: #166257 }
+#bookPages .gold { background: #fff1cc; --inkStamp: #93500c }
+#bookPages .live { border-color: #24806b }
+#bookPages .visitStamp {
+  justify-content: start;
+  width: 100%;
+  padding: 10px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.25;
+}
+#bookPages svg {
+  width: 37px;
+  height: 37px;
+  border-radius: 50%;
+  stroke: var(--inkStamp);
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  padding: 6px;
+  border: 1px dashed var(--inkStamp);
+}
+#bookPages .stamped svg {
+  transform: rotate(-10deg);
+  border: 3px double var(--inkStamp);
+  padding: 4px;
+}
+.stampVerb, .story button {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px;
+  border-radius: 9px;
+  color: var(--pine);
+  background: #fffdf6;
+}
+#bookPages .live .stampVerb, #bookPages .postcard {
+  color: white;
+  background: var(--pine);
+}
+#bookPages .attendance {
+  padding: 0 12px 10px;
+  color: var(--inkStamp);
+  font-weight: 700;
+}
+.story {
+  padding: 10px 12px;
+  border-top: 1px dashed #c8c7af;
+}
+.story p { font: italic 16px/1.35 Georgia, serif; margin: 0 0 10px }
+.story .groupPhoto { display: flex; width: 100%; margin-top: 6px; border: 1px solid #164b4133 }
+@media (max-width: 1000px) {
+  body.signed #socialBar { flex-wrap: wrap; justify-content: flex-end; max-width: min(224px, 100vw - 155px) }
+  body.signed #socialBar #bookButton { margin-left: auto; min-height: 35px; font-size: 12px }
+  body.signed:has(#direction:not([hidden])) #bookButton { display: none }
+}
+@media (max-width: 365px) {
+  #socialBar #bookButton svg { display: none }
+  #socialTabs { gap: 3px }
+  #socialTabs button { font-size: 12px }
+  #bookPages .visitStamp { font-size: 13px }
+}
+@media (max-height: 555px) {
+  body.signed #socialBar { max-width: none }
+}
+body.signed:has(#social:not([hidden])) #socialNotice { visibility: hidden }
+@media (max-width: 780px) and (min-height: 556px) {
+  body.gathered[data-view=walk] nav {
+    top: auto;
+    bottom: 8px;
+    left: var(--edge);
+    right: auto;
+    transform: none;
+    display: flex;
+    align-items: center;
+  }
+  body.gathered[data-view=walk] #north { height: 41px }
+}

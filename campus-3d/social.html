@@ -15,6 +15,12 @@
     <span>Join friends</span><b hidden></b>
   </button>
   <button id="micToggle" hidden>Unmute</button>
+  <button id="bookButton" hidden aria-controls="batchBook" aria-expanded="false">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M3 4Q7 2 12 5Q17 2 21 4V20Q17 18 12 21Q7 18 3 20ZM12 5V21" />
+    </svg>
+    <span>Batch book</span>
+  </button>
 </div>
 <div id="nameTags"></div>
 <div role="status" id="socialNotice" hidden></div>
@@ -49,7 +55,7 @@
     <button type="button" class="accountLink" id="backLogin">Back to sign in</button>
   </form>
   <form id="credentials">
-    <p>Sign in from your approved browser to walk, chat and talk together.</p>
+    <p>Walk, chat and collect memories with up to seven friends. Try a chai break together at Gate 1.</p>
     <label
       >Student ID<input
         name="id"
@@ -69,7 +75,7 @@
     /></label>
     <button class="primarySocial">Sign in</button>
     <button type="button" class="accountLink" id="register">Request access</button>
-    <small>Demo accounts: demo1 / password1, demo2 / password2 · Mic starts off.</small>
+    <small>New here? Request access and send your code to Rohit.</small>
   </form>
   <form id="chooseStudent" hidden>
     <label
@@ -123,7 +129,7 @@
   </div>
   <div id="socialTabs">
     <button data-tab="people">Friends</button><button data-tab="talk">Chat</button
-    ><button data-tab="spots">Hangouts</button>
+    ><button data-tab="spots">Hangouts</button><button data-tab="batchBook">Book</button>
   </div>
   <div id="people">
     <div id="roster"></div>
@@ -157,8 +163,19 @@
     <div id="placesToMeet"></div>
     <small>Jasmine Hostel is a fictional private hostel across the road from Gate 1.</small>
   </div>
+  <div id="batchBook" hidden>
+    <div class="bookCover">
+      <div class="kicker">Kakatiya University</div>
+      <strong>Our batch book</strong>
+      <div id="stampCount" role="status"></div>
+    </div>
+    <small>Pick a stop to go there and do the action. Match a friend for a stamp or get five together for gold.</small>
+    <div id="bookPages"></div>
+    <small id="bookStorage">Stamp counts stay on this browser. Save postcards with names before signing out.</small>
+  </div>
 </section>
 <div id="moves" hidden>
+  <button id="useSeat" hidden></button>
   <div id="portals">
     <button id="leaveRoom" hidden>Outside</button><button id="enterRoom" hidden></button
     ><button id="nextRoom" hidden></button>
@@ -202,6 +219,9 @@
 </div>
 <div id="actionsMenu" class="panel" hidden>
   <button data-action="wave">Wave</button>
+  <button data-action="phone">Check phone</button>
+  <button data-action="stretch">Stretch</button>
+  <button data-action="read">Read a book</button>
   <button data-action="namaste">Namaste</button>
   <button data-action="salute">Salute</button>
   <button data-action="clap">Clap</button>

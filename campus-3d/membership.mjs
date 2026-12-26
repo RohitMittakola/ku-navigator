@@ -92,7 +92,10 @@ export function membership({ dir, remote, owner }) {
   }
   function getUser(users, id) {
     if (id === 'rohit') return owner && { ...owner, id, name: 'Rohit', state: 'approved', admin: true };
-    return users[keyOf(id)];
+    const u=users[keyOf(id)];
+    // Legacy password-only demos must request device approval on the public service.
+    if(remote && openDemo.test(id) && !u?.device)return;
+    return u;
   }
   async function request(msg) {
     const { id, password } = msg;
@@ -118,6 +121,7 @@ export function membership({ dir, remote, owner }) {
     if (existing && existing.device === device && existing.state === 'pending') return codeOf(device);
     const keys = await credentials(password);
     return update((users) => {
+      if(remote&&openDemo.test(id)&&!users[keyOf(id)]?.device)delete users[keyOf(id)];
       if (users[keyOf(id)] || nameUsed(users, name))
         fail('That ID or name is in use. Try another or contact Rohit.');
       if (Object.values(users).filter((u) => u.state === 'pending').length >= 60)
@@ -137,7 +141,7 @@ export function membership({ dir, remote, owner }) {
     )
       fail(error);
     const demo = openDemo.exec(id);
-    if (demo) {
+    if (!remote && demo) {
       if (password !== 'password' + demo[1]) fail('Check your ID and password.');
       const existing = (await read()).users[keyOf(id)];
       if (existing?.state === 'approved' && !existing.device) return existing;

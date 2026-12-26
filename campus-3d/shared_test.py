@@ -64,6 +64,14 @@ def run(origin, passwords):
             a.wait_for_selector('#nameTags span:visible')
             a.wait_for_timeout(630)
             shot(a,'together')
+            for act in ['phone','read','stretch']:
+                a.click('#gestures')
+                a.click('[data-action='+act+']')
+                a.wait_for_timeout(750)
+                m.wait_for_timeout(110)
+                assert any(e['pose']['gesture']==act for e in updates[1]),act
+                shot(a,act)
+            print('Reading, phone and stretching sync passed')
             a.click('#duck')
             a.wait_for_timeout(600);m.wait_for_timeout(80)
             assert any(e['pose']['gesture']=='crouch' for e in updates[1])
@@ -122,6 +130,25 @@ def run(origin, passwords):
             a.click('#voiceJoin')
             m.wait_for_function("!document.querySelector('audio')")
             m.click('#voiceJoin')
+            # Matching gestures collect one stamp in both existing Walk sessions.
+            for p in pages:
+                p.click('[data-tab=batchBook]')
+                p.click('[data-stop=tea] .visitStamp')
+            for p in pages:
+                p.wait_for_selector('[data-stop=tea].stamped',state='attached')
+                p.click('#bookButton')
+                assert '1 of 5' in p.inner_text('#stampCount')
+                assert p.is_visible('[data-stop=tea] .groupPhoto')
+            with m.expect_download() as photo:
+                m.click('[data-stop=tea] .groupPhoto')
+            assert photo.value.path().stat().st_size>5000
+            with a.expect_download() as card:
+                a.click('[data-stop=tea] .postcard')
+            assert card.value.suggested_filename=='KU-tea-postcard.png'
+            a.click('[data-stop=tea] .askBatch')
+            assert 'chai break' in a.input_value('#chatForm input')
+            m.click('#friends')
+            print('Shared stamp, photo, postcard and memory prompt OK')
             a.click('[data-tab=spots]');a.get_by_role('button', name='Computer lab',exact=True).click()
             a.wait_for_selector('body.indoors',state='attached')
             m.wait_for_function("document.querySelector('#roster').textContent.includes('Computer lab')")
@@ -148,6 +175,17 @@ def run(origin, passwords):
                 m.wait_for_timeout(100)
                 assert updates[1][-1]['pose']['zone']==zone, name
                 if zone in ('private','stacks','informatics'):shot(a,zone)
+                if zone in ('library','digital'):
+                    a.wait_for_selector('#useSeat:visible',timeout=5500)
+                    a.click('#useSeat')
+                    a.wait_for_timeout(1100)
+                    m.wait_for_timeout(170)
+                    assert updates[1][-1]['pose']['gesture']==('type' if zone=='digital' else 'study')
+                    shot(a,'seat-'+zone)
+                    a.click('#useSeat')
+                    a.wait_for_timeout(550)
+                    m.wait_for_timeout(140)
+                    assert updates[1][-1]['pose']['gesture']=='stand'
                 a.click('#leaveRoom')
                 a.wait_for_selector('body.signed:not(.indoors)',state='attached')
             print('All nine furnished interiors entered, shared and exited')

@@ -19,6 +19,12 @@ For the optional browser regression test, run `npm run build` and `node preview.
 
 Use **Join friends** in the 3D map. The old `day.html` link opens this same map. The timetable and points are gone. Guests can still explore and use GPS. Signing in adds an avatar to Walk with a third-person camera and optional first-person view.
 
+### Our batch book
+
+Open **Batch book** or **Friends → Book**. Pick a stop to travel there and perform its action. Friends see an invitation and can tap the same stop. You can also walk there and use **Actions**. Try **Sip chai** at Gate 1, **Laugh** in the classroom, **Clap** in the computer lab, **Selfie** at Common Mess and **Dance** at the auditorium. Use the standalone classroom and lab destinations for the two indoor stamps. Outdoor stops count within eight virtual metres of the hangout.
+
+Two people doing the action together earn a stamp. Five or more earn gold. **Ask in chat** prepares a question for you to edit and send. **Save group photo** captures the 3D scene while you are together. **Save postcard** downloads a PNG with the names of the largest group you joined at that stop this session. The browser saves only your best group size per stop and account for later visits. Sign-out clears the current postcards. The room keeps live attendance in memory and removes you when you stop the gesture, switch out of Walk or disconnect.
+
 ### Run a private preview
 
 From this directory with Node.js 22.12 or newer, run the commands below. Each invite command prints a one-time copy of a new random password. Use a different ID for every player.
@@ -31,7 +37,9 @@ node server.mjs invite friend2
 npm start
 ```
 
-Open [the map](http://127.0.0.1:4186/campus-3d/#friends) in two windows on this computer and sign in with different IDs. A player picks a unique campus name once and can change characters at each login. To reserve a specific name in advance, use `node server.mjs invite friend3 "Campus Name"`. There is no public registration. An account can have one session at a time. Sessions end on refresh, sign-out, disconnect or after 12 hours. One campus supports up to eight signed-in students.
+Open [the map](http://127.0.0.1:4186/campus-3d/#friends) in two windows on this computer and sign in with different IDs. A player picks a unique campus name once and can change characters at each login. To reserve a specific name in advance, use `node server.mjs invite friend3 "Campus Name"`. An account can have one session at a time. The client attempts to resume dropped connections. Sessions end on refresh, sign-out or after 12 hours. One campus supports up to eight signed-in students.
+
+**Access note** — Use distinct IDs. For a local preview, demo IDs such as `demo1` / `password1` allow direct sign-in. The updated Vercel service requires owner approval for student accounts, including demos. Request access and send the code privately to the owner.
 
 - **Walk** with WASD, arrow keys, tap-to-walk or the stick. Hold Shift or tap Fast to run. Press Space or tap Jump. Drag to turn the camera.
 - **Friends** shows names and virtual locations. Choose **Meet** to appear next to a student. **Hangouts** opens campus spots and furnished interiors. The checked-shirt student starts at Babu Jagjeevan Ram Hostel. The student in a kurti and chunni starts at Jasmine Hostel, a fictional private hostel outside Gate 1. Its building and Room 204 are artistic additions excluded from GPS destinations.
@@ -43,11 +51,15 @@ Open [the map](http://127.0.0.1:4186/campus-3d/#friends) in two windows on this 
 
 GitHub Pages can serve the compiled map alone. Multiplayer needs the Node process with the WebSocket endpoint at `/campus-3d/live`. The default server binds to loopback. For a remote deployment, use a dedicated HTTPS origin and a TLS reverse proxy with WebSocket upgrades. Set `KU_ORIGIN` to the exact public HTTPS origin without a trailing slash. Configure `PORT` and `KU_HOST` to match your private upstream. Keep the Node listener private. Use a single process for the shared room.
 
-Set `KU_DATA` to a persistent, private directory outside the web root for both the server and the invite command. It defaults to the git-ignored `.local` directory. Store passwords separately and privately. The server stores salted scrypt hashes and reserved names. Use a fresh account directory for production. No approval dashboard is included.
+Set `KU_DATA` to a persistent, private directory outside the web root for both the server and the invite command. It defaults to the git-ignored `.local` directory. Store passwords separately and privately. The server stores salted scrypt hashes and reserved names. Use a fresh account directory for production.
+
+For the existing GitHub Pages and Vercel setup, stage the updated service with `node stage-service.mjs` and deploy it from `checks/host`. While an older service is running, the book follows the Walk poses it already relays. Server-side attendance, assigned slots and the sign-in queue require the updated service. Separate function instances have independent rooms. For a single room, serve the site and WebSocket endpoint from one long-running Node process on a dedicated origin as described above.
 
 Browser microphones require a [secure context](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). Set `KU_ICE_SERVERS` to a JSON array of WebRTC ICE server entries for network use. Defaults to direct connections for this local preview. Provide [TURN relay access](https://webrtc.org/getting-started/turn-server) for restrictive networks. The configuration is sent to authenticated clients, so use limited-lifetime credentials and keep the TURN signing secret outside that configuration.
 
 ### Multiplayer test
+
+Run `node reunion.test.mjs` for an isolated eight-player WebSocket test covering simultaneous login, room capacity, movement, chat, upstairs positions, all five stamps, disconnection and recovery.
 
 With Chrome installed and Python Playwright available (`python -m pip install playwright`), run `python shared_test.py` after a build. The check starts a temporary loopback server, creates disposable invitations and uses simulated microphones in isolated browser sessions. It exercises login, reserved names, duplicate session rejection, desktop and touch jumps, accessories, chat, voice, room visits, map switching and sign-out.
 

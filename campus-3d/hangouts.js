@@ -1,27 +1,10 @@
 import { makeHall } from './halls.js';
-import { places } from './places.js';
+import { at } from './reunion.mjs';
+export { doors } from './reunion.mjs';
 import { node, box, tube, oval, label } from './student.js';
 import { chai, makeRoom } from './sets.js';
 import { floorHeight } from './interiors.js';
 
-const site = Object.fromEntries(places.map((p) => [p.id, p]));
-function at(id, u, v) {
-  const { x, z, a } = site[id];
-  return [x + u * Math.cos(a) + v * Math.sin(a), z + v * Math.cos(a) - u * Math.sin(a), a];
-}
-// The hostel is fictional. It is deliberately outside the campus perimeter,
-// across the road at Gate 1, and is never added to real GPS destinations.
-export const doors = {
-  babu: at('babu', 0, 14),
-  privateGate: [459, 530, Math.PI],
-  mca: at('mca', 0, 15),
-  library: at('library', 0, 26),
-  digital: at('digital', 0, 21),
-  tea: at('gate1', -11, -8),
-  ground: at('ground', 43, -30),
-  mess: at('mess', -5.6, 20),
-  hall: at('auditorium', 0, 8),
-};
 export const interiors = {
   informatics: ['Informatics hall', 'mca'],
   stacks: ['Central Library', 'library'],

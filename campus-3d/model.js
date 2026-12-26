@@ -1,5 +1,5 @@
 import { engineeringRoads, waterway, landscape } from './landscape.js';
-import { asphalt, canopy, finish, glazing, makeNoise } from './surfaces.js';
+import { asphalt, canopy, finish, glazing, makeNoise, roadsidePlanting } from './surfaces.js';
 import * as T from 'three';
 import { places } from './places.js';
 import plan from './plan.json';
@@ -55,6 +55,9 @@ export function makeCampus(scene, collision) {
     crown: new T.DodecahedronGeometry(0.5, 0),
     cone: new T.CylinderGeometry(0.08, 0.5, 1, 8),
   };
+  const planting = roadsidePlanting();
+  shapes.trunk = planting.trunk;
+  shapes.sedge = planting.sedge;
   const glazingColors = new Set([
     '#324e5c',
     '#24303b',
@@ -91,7 +94,10 @@ export function makeCampus(scene, collision) {
     obj.updateMatrix();
     if (y - h / 2 < 1.75 && y + h / 2 > 0.83 && (shape === 'box' || shape === 'round'))
       collision.box(X, Z, w, d, yaw + angle);
-    if (shape === 'box' && glazingColors.has(color)) shape = 'glass';
+    if (shape === 'trim') shape = 'box';
+    else if (shape === 'box' && glazingColors.has(color)) shape = 'glass';
+    // Keep the original trunk footprints for both walking and route tests.
+    else if (shape === 'round' && color === '#77523a') shape = 'trunk';
     else if (shape === 'smooth' && bronzeColors.has(color)) shape = 'bronze';
     const group = owner?.id === 'library' && z > owner.d / 2 + 14 ? null : owner;
     const key = (group?.id || '') + ':' + shape + ':' + Math.floor(X / 250) + ':' + Math.floor(Z / 250);
@@ -414,7 +420,7 @@ export function makeCampus(scene, collision) {
     disc(x, z, r, r, g);
   }
   let terrain = () => 0;
-  function tree(x, z, s = 1, floral = false) {
+  function tree(x, z, s = 1, floral = false, verge = false) {
     // Leave the photo view from the auditorium road clear of random planting.
     if (!ox && !oz && x < -273 && x > -311 && Math.abs(z - 413 - (x + 241) * 0.167) < 7) {
       // Preserve the rest of the seeded forest.
@@ -439,6 +445,19 @@ export function makeCampus(scene, collision) {
           ['#476c34', '#63843a', '#7e9943'],
         ]);
     const turn = rand() * 6;
+    if (verge) {
+      put(
+        'sedge',
+        x,
+        0.014,
+        z,
+        s,
+        s * (0.9 + 0.2 * sin(turn)),
+        s,
+        turn < 2 ? '#afad5e' : turn < 4 ? '#819648' : '#93a854',
+        turn,
+      );
+    }
     if (h > 7.25) {
       cyl(x, 0.55, z, 0.51 * s, 1.1, 0.51 * s, '#e0d2b9');
       cyl(x, 0.89, z, 0.52 * s, 0.24, 0.52 * s, '#aa5742');
@@ -530,11 +549,41 @@ export function makeCampus(scene, collision) {
       return;
     }
 
-    box(x, 0.68, z, 1.92, 0.91, 4.34, choose(['#fcf6ed', '#c2493a', '#3b667b', '#f0c36a', '#ece7da']), a);
-    box(x, 1.23, z, 1.75, 0.64, 2.56, '#405662', a);
-    box(x, 1.57, z, 1.72, 0.13, 2.41, '#e4e2db', a);
+    const paint = choose(['#fcf6ed', '#c2493a', '#3b667b', '#f0c36a', '#ece7da']);
+    box(x, 0.68, z, 1.92, 0.91, 4.34, paint, a);
+    box(x, 1.23, z, 1.75, 0.64, 2.56, '#324e5c', a);
+    box(x, 1.57, z, 1.72, 0.13, 2.41, paint, a);
+    const detail = (i, y, j, width, height, depth, color, pitch = 0, shape = 'trim') =>
+      put(
+        shape,
+        x + i * cos(a) + j * sin(a),
+        y,
+        z - i * sin(a) + j * cos(a),
+        width,
+        height,
+        depth,
+        color,
+        a,
+        0,
+        pitch,
+      );
+    // Small trim shares the existing car's collision footprint and geometry batches.
+    for (const s of [-1, 1]) {
+      detail(0, 1.33, s * 1.44, 1.68, 0.064, 0.605, '#384453', s * 0.78, 'glass');
+      detail(0, 0.39, s * 2.165, 1.83, 0.175, 0.097, '#343b40');
+      detail(0, 0.62, s * 2.183, 0.57, 0.14, 0.042, '#f3eee0');
+      detail(s * 0.964, 0.706, 0, 0.02, 0.78, 0.018, '#444846');
+      detail(s * 0.88, 1.32, 0, 0.057, 0.426, 0.102, '#262f36');
+      detail(s * 1.012, 1.133, 0.98, 0.24, 0.108, 0.175, paint);
+      for (const end of [-1, 1]) {
+        detail(s * 0.87, 1.33, end * 1.445, 0.092, 0.093, 0.62, paint, end * 0.78);
+        detail(s * 0.965, 0.94, 0.19 + (end < 0 ? -1.23 : 0), 0.036, 0.047, 0.227, '#414648');
+        detail(s * 0.639, 0.91, end * 2.176, 0.485, 0.167, 0.065, end < 0 ? '#af2517' : '#e7e8d7');
+      }
+    }
+    for (let i = 0; i < 4; i++) detail(0, 0.771 + i * 0.064, 2.182, 0.72, 0.043, 0.045, '#19222a');
     for (const i of [-1, 1])
-      for (const j of [-1, 1])
+      for (const j of [-1, 1]) {
         cyl(
           x + i * 0.93 * cos(a) + j * 1.35 * sin(a),
           0.39,
@@ -546,6 +595,18 @@ export function makeCampus(scene, collision) {
           a,
           pi / 2,
         );
+        cyl(
+          x + i * 1.041 * cos(a) + j * 1.35 * sin(a),
+          0.39,
+          z - i * 1.041 * sin(a) + j * 1.35 * cos(a),
+          0.422,
+          0.03,
+          0.422,
+          '#b4b8b4',
+          a,
+          pi / 2,
+        );
+      }
   }
   function lamp(x, z) {
     cyl(x, 2.6, z, 0.14, 5.2, 0.14, '#374a42');
@@ -647,7 +708,11 @@ export function makeCampus(scene, collision) {
     g.rotateX(-pi / 2);
     const mass = new T.Mesh(
       g,
-      new T.MeshStandardMaterial({ color: choose(['#e4c99d', '#eee1bc', '#d8c4ac']), roughness: 0.88, metalness: 0.02 }),
+      new T.MeshStandardMaterial({
+        color: choose(['#e4c99d', '#eee1bc', '#d8c4ac']),
+        roughness: 0.88,
+        metalness: 0.02,
+      }),
     );
     mass.castShadow = mass.receiveShadow = true;
     const number = outlines.length + 1;
@@ -714,7 +779,7 @@ export function makeCampus(scene, collision) {
           const off = s * (w / 2 + 4 + rand() * 1.5),
             j = X + cos(a) * off,
             k = Z - sin(a) * off;
-          if (clear(j, k, 1) && rand() < 0.84) tree(j, k, 0.65 + rand() * 0.5, rand() < 0.09);
+          if (clear(j, k, 1) && rand() < 0.84) tree(j, k, 0.65 + rand() * 0.5, rand() < 0.09, true);
         }
         const poleX = X + cos(a) * (w / 2 + 0.9),
           poleZ = Z - sin(a) * (w / 2 + 0.9);
@@ -809,29 +874,29 @@ export function makeCampus(scene, collision) {
      vec3 broad=texture2D(fineGrain, vGroundPos.xz * 0.018).rgb;
      vec3 clump=texture2D(fineGrain, vGroundPos.xz * 0.14).rgb;
      vec3 speck=texture2D(fineGrain, vGroundPos.xz * 1.35).rgb;
-     float isTurf=clamp((diffuseColor.g - diffuseColor.r) * 7.5, 0.0, 1.0);
-     float micro=mix(0.84 + 0.30 * speck.b, 0.80 + 0.36 * clump.r, 0.5);
-     diffuseColor.rgb *= (0.90 + 0.20 * broad.r) * micro;
-     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 1.03, 0.88), isTurf * (clump.r - 0.35) * 0.45);
+     float isTurf=smoothstep(.005,.057,diffuseColor.g-diffuseColor.r);
+     float weather=clump.r*.5+clump.g*.25+broad.r*.25;
+     float dry=smoothstep(.49,.7,weather+speck.b*.09);
+     float grit=texture2D(fineGrain, vGroundPos.zx*3.9).b;
+     float micro=.99+.42*(speck.b-.5)+.35*(clump.r-.5)+.26*(grit-.5);
+     diffuseColor.rgb *= (.84+.32*broad.r)*micro;
+     // Dry yellow blades and mottled red earth soften the edge of the turf.
+     diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.78,.94,.73),vec3(1.45,1.02,.8),dry),isTurf);
+     diffuseColor.rgb+=vec3(.095,.071,.042)*smoothstep(.71,.91,grit)*(.9-.65*isTurf);
     `,
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `
      #include <roughnessmap_fragment>
-     float gSpec=texture2D(fineGrain, vGroundPos.xz * 0.22).r;
-     roughnessFactor=clamp(roughnessFactor - 0.08 + 0.12 * gSpec, 0.82, 0.99);
+     roughnessFactor=clamp(roughnessFactor - 0.08 + 0.12 * clump.r, 0.82, 0.99);
     `,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `
      #include <normal_fragment_maps>
-     vec2 gU=vGroundPos.xz * 0.65;
-     float g0=texture2D(fineGrain, gU).b;
-     float gx=texture2D(fineGrain, gU + vec2(0.02, 0.0)).b;
-     float gz=texture2D(fineGrain, gU + vec2(0.0, 0.02)).b;
-     normal=normalize(normal + mat3(viewMatrix) * vec3(g0 - gx, 0.0, g0 - gz) * 0.38);
+     normal=normalize(normal+mat3(viewMatrix)*vec3(speck.r-grit,0.,speck.b-clump.b)*.27);
     `,
         );
   };
@@ -859,14 +924,24 @@ export function makeCampus(scene, collision) {
   for (const { shape, owner, ms, colors } of batches.values()) {
     const mesh = new T.InstancedMesh(
       shapes[shape],
-      { glass, glow, leaves: foliage, rock: rockMat, smooth: smoothMat, bronze: bronzeMat }[shape] ?? material,
+      {
+        glass,
+        glow,
+        leaves: foliage,
+        rock: rockMat,
+        smooth: smoothMat,
+        bronze: bronzeMat,
+        trunk: planting.bark,
+        sedge: planting.grass,
+      }[shape] ?? material,
       ms.length / 16,
     );
     for (let i = 0; i < mesh.count; i++) {
       mesh.setMatrixAt(i, temp.fromArray(ms, i * 16));
       mesh.setColorAt(i, col.fromArray(colors, i * 3));
     }
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.castShadow = shape !== 'sedge';
+    mesh.receiveShadow = true;
     addObject(mesh, owner);
   }
   return {

@@ -2,6 +2,80 @@ import * as T from 'three';
 
 export const simUniforms = { uTime: { value: 0 } };
 
+// Use a separate seed for surface detail so changing it never moves a campus tree.
+export function roadsidePlanting() {
+  let seed = 2026;
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const trunk = new T.CylinderGeometry(0.36, 0.48, 1, 8, 2, true);
+  const p = trunk.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i),
+      t = p.getY(i) + 0.5;
+    const root = Math.max(0, 1 - t * 3);
+    const radial =
+      1 + root * (0.13 + 0.16 * Math.sin(5 * Math.atan2(x, z))) + 0.04 * Math.sin(14 * x + 8 * z);
+    p.setXYZ(i, x * radial + 0.12 * t * t, t * t - 0.5, z * radial);
+  }
+  trunk.computeVertexNormals();
+  const canvas = document.createElement('canvas');
+  canvas.width = 192;
+  canvas.height = 512;
+  const c = canvas.getContext('2d');
+  c.fillStyle = '#efe9df';
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < 2000; i++) {
+    const x = rand() * 192,
+      y = rand() * 620 - 108,
+      len = 5 + rand() ** 3 * 123;
+    c.strokeStyle = i % 4 ? '#432d2442' : '#fffff7ad';
+    c.lineWidth = 0.6 + rand() * 1.9;
+    c.beginPath();
+    for (let j = 0; j < 8; j++) {
+      const v = y + (j * len) / 7;
+      c.lineTo(x + Math.sin(v * 0.053 + x * 0.27) * 2.4 + rand(), v);
+    }
+    c.stroke();
+  }
+  const bark = new T.MeshLambertMaterial({ map: new T.CanvasTexture(canvas) });
+  // A few clumps of grass emerge from the dirt around each roadside trunk.
+  const triangles = [],
+    colors = [];
+  for (let i = 0; i < 7; i++) {
+    const theta = i * 2.4,
+      r = 0.41 + rand() * 1.2;
+    const cx = Math.cos(theta) * r,
+      cz = Math.sin(theta) * r;
+    for (let j = 0; j < 6; j++) {
+      const a = j * 2.4,
+        x = Math.cos(a),
+        z = Math.sin(a);
+      const h = 0.09 + 0.26 * rand(),
+        reach = 0.13 + rand() * 0.27;
+      const u = cx + x * 0.09,
+        v = cz + z * 0.09;
+      triangles.push(
+        u - z * 0.03,
+        0,
+        v + x * 0.03,
+        u + z * 0.03,
+        0,
+        v - x * 0.03,
+        cx + x * reach,
+        h,
+        cz + z * reach,
+      );
+      colors.push(0.22, 0.3, 0.16, 0.44, 0.43, 0.3, 1.3, 1.16, 0.94);
+    }
+  }
+  const sedge = new T.BufferGeometry();
+  sedge.setAttribute('position', new T.Float32BufferAttribute(triangles, 3));
+  sedge.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  sedge.computeVertexNormals();
+  const grass = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  return { trunk, sedge, bark, grass };
+}
+
 // Tileable 3-channel procedural noise: R = smooth fBm, G = wave/ridge noise, B = fine mineral grit.
 export function makeNoise(rand) {
   const size = 256;
@@ -73,13 +147,14 @@ export function canopy(rand) {
       r = 148 * radFrac,
       x = 192 + Math.cos(a) * r,
       y = 192 + Math.sin(a) * r;
-    const coreAo = 0.48 + 0.52 * radFrac;
-    const tone = (0.94 - y / 560 + rand() * 0.2) * coreAo;
+    const coreAo = 0.53 + 0.47 * radFrac;
+    const tone = (1.03 - y / 560 + rand() * 0.2) * coreAo;
     for (let i = 0; i < 84; i++) {
       const b = rand() * 6.28,
         l = Math.sqrt(rand()) * (20 + rand() * 26),
         v = Math.min(255, Math.round(tone * (120 + rand() * 135)));
-      c.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+      const lit = 1 - Math.cos(b) * 0.17;
+      c.fillStyle = 'rgb(' + Math.floor(v * lit) + ',' + v + ',' + Math.floor(v * (1.85 - lit)) + ')';
       c.beginPath();
       c.ellipse(x + l * Math.sin(b), y + l * Math.cos(b), 1.8 + rand() * 3.8, 4.2 + rand() * 5.2, b, 0, 6.29);
       c.fill();
@@ -111,30 +186,32 @@ export function canopy(rand) {
     #endif
    `,
       );
-    shader.fragmentShader = 'varying float vLeafHeight;\n' + shader.fragmentShader
-      .replace(
-        '#include <color_fragment>',
-        `
+    shader.fragmentShader =
+      'varying float vLeafHeight;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
     #include <color_fragment>
     diffuseColor.rgb *= mix(0.62, 1.10, vLeafHeight);
    `,
-      )
-      .replace(
-        '#include <normal_fragment_begin>',
-        `
+        )
+        .replace(
+          '#include <normal_fragment_begin>',
+          `
     #include <normal_fragment_begin>
     normal=normalize(mat3(viewMatrix)*vec3(0.,1.,0.)+.28*normal);
    `,
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        `
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
     vec3 sunV = normalize(mat3(viewMatrix) * vec3(-0.96, 1.0, 0.46));
     float sss = pow(max(0.0, dot(normalize(-vViewPosition), -sunV)), 3.0);
     outgoingLight += diffuseColor.rgb * vec3(0.36, 0.44, 0.14) * sss;
     #include <opaque_fragment>
    `,
-      );
+        );
   };
   return foliage;
 }
@@ -323,32 +400,30 @@ export function asphalt(scene, roads, noiseTex, box) {
         '#include <map_fragment>',
         `
     float edge=abs(vMapUv.x-.5)*2.;
-    float wear=texture2D(map,vMapUv*vec2(.18,.08)).r;
-    float agg=texture2D(map,vMapUv*vec2(3.2,4.5)).b;
-    float tire=2. - smoothstep(.02,.13,abs(edge-.66)) - smoothstep(.02,.12,abs(edge-.26));
-    diffuseColor.rgb*=.82+.24*agg+.18*(wear-.5)-.12*tire;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.38,.27),smoothstep(.86,1.03,edge+.06*wear)*.68);
+    vec3 weather=texture2D(map,vMapUv*vec2(.24,.14)).rgb-.5;
+    vec3 asphaltStone=texture2D(map,vMapUv*vec2(2.6,3.8)).rgb-.5;
+    float agg=texture2D(map,vMapUv*vec2(6.8,8.0)).b;
+    float lane=edge+.026*weather.x+.013*asphaltStone.r;
+    float tire=2. - smoothstep(.02,.15,abs(lane-.66)) - smoothstep(.01,.11,abs(lane-.26));
+    float shoulder=smoothstep(.87,1.05,edge+.17*weather.x+.09*asphaltStone.g);
+    float grains=smoothstep(.64,.93,agg);
+    diffuseColor.rgb*=.92+.5*asphaltStone.b+.44*weather.x+.3*(agg-.5)-.095*tire;
+    diffuseColor.rgb+=vec3(.035,.033,.027)*grains;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.37,.248,.153)*(.66+.6*agg),shoulder*.83);
   `,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `
     #include <roughnessmap_fragment>
-    float rEdge=abs(vMapUv.x-.5)*2.;
-    float rAgg=texture2D(map,vMapUv*vec2(3.2,4.5)).b;
-    float rTire=2. - smoothstep(.02,.13,abs(rEdge-.66)) - smoothstep(.02,.12,abs(rEdge-.26));
-    roughnessFactor=clamp(roughnessFactor-.11*rTire+.1*(rAgg-.5),0.56,0.97);
+    roughnessFactor=clamp(roughnessFactor-.11*tire+.14*asphaltStone.b+.06*shoulder,0.56,0.97);
   `,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `
     #include <normal_fragment_maps>
-    vec2 aUv=vMapUv*vec2(4.2,6.0);
-    float a0=texture2D(map,aUv).b;
-    float ax=texture2D(map,aUv+vec2(.02,0.)).b;
-    float ay=texture2D(map,aUv+vec2(0.,.02)).b;
-    normal=normalize(normal+mat3(viewMatrix)*vec3(a0-ax,0.,a0-ay)*.28);
+    normal=normalize(normal+mat3(viewMatrix)*vec3(asphaltStone.g,0.,agg-.5)*.18);
   `,
       );
   };
